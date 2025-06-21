@@ -7,7 +7,14 @@
 .buildlog/
 .history
 
-
+# IDE and Editor files
+.vscode/
+.idea/
+*.iml
+*.ipr
+*.iws
+.DS_Store
+Thumbs.db
 
 # Flutter repo-specific
 /bin/cache/
@@ -109,6 +116,45 @@ coverage/
 
 # Symbols
 app.*.symbols
+
+# Environment files
+.env
+.env.local
+.env.development
+.env.test
+.env.production
+
+# API Keys and Secrets
+**/lib/core/constants/api_keys.dart
+**/lib/core/constants/secrets.dart
+
+# Generated files
+**/lib/generated/
+**/lib/**/*.g.dart
+**/lib/**/*.freezed.dart
+
+# Temporary files
+*.tmp
+*.temp
+temp/
+tmp/
+
+# Logs
+logs/
+*.log
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Cache directories
+.cache/
+cache/
+
+# Backup files
+*.bak
+*.backup
 
 # Exceptions to above rules.
 !**/ios/**/default.mode1v3
