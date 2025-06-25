@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../widgets/post_card.dart';
 import '../models/post.dart';
 import 'create_post_page.dart';
+import 'package:lookcat_flutter/features/search/view/search_page.dart';
 
 class FeedPage extends StatefulWidget {
   const FeedPage({super.key});
@@ -99,7 +100,9 @@ class _FeedPageState extends State<FeedPage> {
           IconButton(
             icon: const Icon(Icons.search, color: Color(0xFF1F2937)),
             onPressed: () {
-              // TODO: 검색 기능 구현
+              Navigator.of(context).push(MaterialPageRoute(
+                builder: (context) => const SearchPage(),
+              ));
             },
           ),
           IconButton(

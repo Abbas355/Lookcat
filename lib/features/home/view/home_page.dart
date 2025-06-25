@@ -1,38 +1,43 @@
 import 'package:flutter/material.dart';
-import '../widgets/bottom_navigation.dart';
-import '../../feed/view/feed_page.dart';
-import '../../community/view/community_page.dart';
-import '../../notification/view/notification_page.dart';
-import '../../profile/view/profile_page.dart';
+import 'package:lookcat_flutter/features/community/view/community_page.dart';
+import 'package:lookcat_flutter/features/feed/view/feed_page.dart';
+import 'package:lookcat_flutter/features/notification/view/notification_page.dart';
+import 'package:lookcat_flutter/features/profile/view/my_section_page.dart';
+import 'package:lookcat_flutter/features/home/widgets/bottom_navigation.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
   @override
-  State<HomePage> createState() => _HomePageState();
+  _HomePageState createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
   int _currentIndex = 0;
-  
+
   final List<Widget> _pages = [
     const FeedPage(),
     const CommunityPage(),
     const NotificationPage(),
-    const ProfilePage(),
+    const MySectionPage(),
   ];
+
+  void _onTabTapped(int index) {
+    setState(() {
+      _currentIndex = index;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: _pages[_currentIndex],
+      body: IndexedStack(
+        index: _currentIndex,
+        children: _pages,
+      ),
       bottomNavigationBar: BottomNavigation(
         currentIndex: _currentIndex,
-        onTap: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
+        onTap: _onTabTapped,
       ),
     );
   }

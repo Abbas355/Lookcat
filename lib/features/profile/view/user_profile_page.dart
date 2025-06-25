@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../feed/models/post.dart';
 import '../../feed/widgets/post_card.dart';
+import 'package:lookcat_flutter/features/home/widgets/bottom_navigation.dart';
 
 class UserProfilePage extends StatefulWidget {
   const UserProfilePage({super.key});
