@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:graphql_flutter/graphql_flutter.dart';
+import 'package:lookcat_flutter/services/graphql_service.dart';
 
 class CreatePostPage extends StatefulWidget {
   const CreatePostPage({super.key});
@@ -13,6 +15,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
   final TextEditingController _textController = TextEditingController();
   File? _image;
   bool _isPosting = false;
+  String? _imageUrl;
 
   Future<void> _pickImage() async {
     final picker = ImagePicker();
@@ -25,7 +28,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
     }
   }
 
-  void _post() {
+  void _post() async {
     if (_textController.text.isEmpty && _image == null) {
       return;
     }
@@ -33,8 +36,12 @@ class _CreatePostPageState extends State<CreatePostPage> {
       _isPosting = true;
     });
 
-    // TODO: Implement actual post logic
-    Future.delayed(const Duration(seconds: 2), () {
+    try {
+      final post = await GraphQLService().createPost(
+        content: _textController.text,
+        imageUrl: _imageUrl, // 이미지 업로드 후 URL을 받아서 전달해야 함
+      );
+
       if (mounted) {
         setState(() {
           _isPosting = false;
@@ -47,7 +54,14 @@ class _CreatePostPageState extends State<CreatePostPage> {
           ),
         );
       }
-    });
+    } catch (e) {
+      setState(() {
+        _isPosting = false;
+      });
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('게시물 등록 실패: $e')));
+    }
   }
 
   @override
@@ -117,7 +131,8 @@ class _CreatePostPageState extends State<CreatePostPage> {
                         const CircleAvatar(
                           radius: 20,
                           backgroundImage: NetworkImage(
-                              'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80'),
+                            'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -147,8 +162,11 @@ class _CreatePostPageState extends State<CreatePostPage> {
                           IconButton(
                             icon: const CircleAvatar(
                               backgroundColor: Colors.black54,
-                              child: Icon(Icons.close,
-                                  color: Colors.white, size: 18),
+                              child: Icon(
+                                Icons.close,
+                                color: Colors.white,
+                                size: 18,
+                              ),
                             ),
                             onPressed: () {
                               setState(() {
@@ -167,10 +185,16 @@ class _CreatePostPageState extends State<CreatePostPage> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
-                _buildActionButton(icon: Icons.photo_library, onTap: _pickImage),
+                _buildActionButton(
+                  icon: Icons.photo_library,
+                  onTap: _pickImage,
+                ),
                 _buildActionButton(icon: Icons.gif_box_outlined, onTap: () {}),
                 _buildActionButton(icon: Icons.poll_outlined, onTap: () {}),
-                _buildActionButton(icon: Icons.location_on_outlined, onTap: () {}),
+                _buildActionButton(
+                  icon: Icons.location_on_outlined,
+                  onTap: () {},
+                ),
               ],
             ),
           ],
@@ -179,10 +203,54 @@ class _CreatePostPageState extends State<CreatePostPage> {
     );
   }
 
-  Widget _buildActionButton({required IconData icon, required VoidCallback onTap}) {
+  Widget _buildActionButton({
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
     return IconButton(
       icon: Icon(icon, color: const Color(0xFF87E419), size: 28),
       onPressed: onTap,
     );
   }
-} 
+}
+
+/*
+class GraphQLService {
+  static final HttpLink httpLink = HttpLink('https://lookcat.com/hpdf/query');
+
+  static final GraphQLClient client = GraphQLClient(
+    link: httpLink,
+    cache: GraphQLCache(),
+  );
+
+  Future<Map<String, dynamic>?> createPost({
+    required String content,
+    String? imageUrl,
+  }) async {
+    const String mutation = r'''
+      mutation CreatePost($content: String!, $imageUrl: String) {
+        createPost(content: $content, imageUrl: $imageUrl) {
+          id
+          content
+          imageUrl
+          createdAt
+        }
+      }
+    ''';
+
+    final options = MutationOptions(
+      document: gql(mutation),
+      variables: {'content': content, 'imageUrl': imageUrl},
+      fetchPolicy: FetchPolicy.noCache,
+      onError: (error) => print('GraphQL Error: $error'),
+    );
+
+    print('Posting...1');
+    final result = await client.mutate(options);
+    print(result);
+    if (result.hasException) {
+      throw Exception(result.exception.toString());
+    }
+    return result.data?['createPost'];
+  }
+}*/

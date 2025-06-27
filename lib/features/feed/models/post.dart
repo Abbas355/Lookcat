@@ -49,12 +49,12 @@ class Post {
       userHandle: json['userHandle'] ?? '',
       userAvatar: json['userAvatar'] ?? '',
       content: json['content'] ?? '',
-      imageUrl: json['imageUrl'],
+      imageUrl: json['imageUrl'] ?? '',
       likes: json['likes'] ?? 0,
       comments: json['comments'] ?? 0,
       shares: json['shares'] ?? 0,
       views: json['views'] ?? 0,
-      timestamp: DateTime.parse(json['timestamp'] ?? DateTime.now().toIso8601String()),
+      timestamp: DateTime.tryParse(json['timestamp'] ?? '') ?? DateTime.now(),
       isLiked: json['isLiked'] ?? false,
     );
   }
