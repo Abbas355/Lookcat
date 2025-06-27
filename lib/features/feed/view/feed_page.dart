@@ -3,7 +3,7 @@ import '../widgets/post_card.dart';
 import '../models/post.dart';
 import 'create_post_page.dart';
 import 'package:lookcat_flutter/features/search/view/search_page.dart';
-import 'package:lookcat_flutter/services/feed_api_service.dart';
+import 'package:lookcat_flutter/services/graphql_service.dart';
 
 class FeedPage extends StatefulWidget {
   const FeedPage({super.key});
@@ -15,7 +15,6 @@ class FeedPage extends StatefulWidget {
 class _FeedPageState extends State<FeedPage> {
   final List<Post> _posts = [];
   bool _isLoading = false;
-  final _api = FeedApiService();
 
   @override
   void initState() {
@@ -27,9 +26,9 @@ class _FeedPageState extends State<FeedPage> {
     setState(() {
       _isLoading = true;
     });
-
+    print('Loading posts...');
     try {
-      final posts = await _api.fetchPosts();
+      final posts = await GraphQLService().fetchPosts(count: 10);
       setState(() {
         _posts
           ..clear()
@@ -40,9 +39,9 @@ class _FeedPageState extends State<FeedPage> {
       setState(() {
         _isLoading = false;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('피드 불러오기에 실패했습니다.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('피드 불러오기에 실패했습니다.')));
     }
   }
 
@@ -67,13 +66,16 @@ class _FeedPageState extends State<FeedPage> {
           IconButton(
             icon: const Icon(Icons.search, color: Color(0xFF1F2937)),
             onPressed: () {
-              Navigator.of(context).push(MaterialPageRoute(
-                builder: (context) => const SearchPage(),
-              ));
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (context) => const SearchPage()),
+              );
             },
           ),
           IconButton(
-            icon: const Icon(Icons.add_circle_outline, color: Color(0xFF87E419)),
+            icon: const Icon(
+              Icons.add_circle_outline,
+              color: Color(0xFF87E419),
+            ),
             onPressed: () {
               // TODO: 새 포스트 작성 기능 구현
             },
@@ -86,9 +88,7 @@ class _FeedPageState extends State<FeedPage> {
         },
         child: _isLoading
             ? const Center(
-                child: CircularProgressIndicator(
-                  color: Color(0xFF87E419),
-                ),
+                child: CircularProgressIndicator(color: Color(0xFF87E419)),
               )
             : ListView.builder(
                 padding: const EdgeInsets.symmetric(vertical: 8),
@@ -142,4 +142,4 @@ class _FeedPageState extends State<FeedPage> {
       ),
     );
   }
-} 
+}

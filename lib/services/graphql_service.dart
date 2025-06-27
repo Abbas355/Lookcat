@@ -1,5 +1,6 @@
 import 'package:graphql_flutter/graphql_flutter.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:lookcat_flutter/features/feed/models/post.dart';
 
 class GraphQLService {
   static final HttpLink httpLink = HttpLink('https://lookcat.com/hpdf/query');
@@ -49,6 +50,43 @@ class GraphQLService {
         throw Exception(result.exception.toString());
       }
       return result.data?['createPost'];
+    } catch (e, stack) {
+      print('GraphQL ERROR: $e');
+      print('STACK: $stack');
+      rethrow;
+    }
+  }
+
+  Future<List<Post>> fetchPosts({int? count}) async {
+    const String query = r'''
+    query getPosts($count: Int) {
+      getPost(count: $count) {
+        postId
+        user
+        content
+      }
+    }
+  ''';
+
+    final options = QueryOptions(
+      document: gql(query),
+      variables: count != null ? {'count': count} : {},
+    );
+
+    try {
+      final client = await getClient();
+      final result = await client.query(options);
+
+      print('GraphQL result: ' + result.toString());
+      print('GraphQL data: ' + result.data.toString());
+      print('GraphQL exception: ' + result.exception.toString());
+      print('GraphQL context: ' + result.context.toString());
+
+      if (result.hasException) {
+        throw Exception(result.exception.toString());
+      }
+      final List<dynamic> data = result.data?['getPost'] ?? [];
+      return data.map((json) => Post.fromJson(json)).toList();
     } catch (e, stack) {
       print('GraphQL ERROR: $e');
       print('STACK: $stack');
