@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:lookcat_flutter/features/camera/view/live_feed_page.dart';
 import 'package:lookcat_flutter/features/my_cat/view/my_cat_room_page.dart';
+import 'package:lookcat_flutter/features/profile/view/settings_page.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -19,12 +20,19 @@ class ProfilePage extends StatelessWidget {
         ),
         title: const Text(
           'LookCat',
-          style: TextStyle(
-            color: Colors.black,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
         ),
         centerTitle: false,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.settings, color: Colors.black),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (context) => const SettingsPage()),
+              );
+            },
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         child: Padding(
@@ -69,8 +77,11 @@ class ProfilePage extends StatelessWidget {
     );
   }
 
-  Widget _buildCameraCard(BuildContext context,
-      {required String imageUrl, required String cameraName}) {
+  Widget _buildCameraCard(
+    BuildContext context, {
+    required String imageUrl,
+    required String cameraName,
+  }) {
     return Card(
       elevation: 2,
       shadowColor: Colors.black.withOpacity(0.1),
@@ -86,7 +97,8 @@ class ProfilePage extends StatelessWidget {
                 width: 80,
                 height: 80,
                 fit: BoxFit.cover,
-                placeholder: (context, url) => Container(color: Colors.grey[200]),
+                placeholder: (context, url) =>
+                    Container(color: Colors.grey[200]),
                 errorWidget: (context, url, error) => const Icon(Icons.error),
               ),
             ),
@@ -117,9 +129,11 @@ class ProfilePage extends StatelessWidget {
   Widget _buildLiveFeedButton(BuildContext context, String cameraName) {
     return GestureDetector(
       onTap: () {
-        Navigator.of(context).push(MaterialPageRoute(
-          builder: (context) => LiveFeedPage(cameraName: cameraName),
-        ));
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (context) => LiveFeedPage(cameraName: cameraName),
+          ),
+        );
       },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -137,10 +151,7 @@ class ProfilePage extends StatelessWidget {
         ),
         child: const Text(
           'View Live Feed',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: Colors.black,
-          ),
+          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black),
         ),
       ),
     );
@@ -149,9 +160,9 @@ class ProfilePage extends StatelessWidget {
   Widget _buildCatRoomCard(BuildContext context) {
     return GestureDetector(
       onTap: () {
-        Navigator.of(context).push(MaterialPageRoute(
-          builder: (context) => const MyCatRoomPage(),
-        ));
+        Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (context) => const MyCatRoomPage()));
       },
       child: Card(
         elevation: 2,
@@ -181,4 +192,4 @@ class ProfilePage extends StatelessWidget {
       ),
     );
   }
-} 
+}
