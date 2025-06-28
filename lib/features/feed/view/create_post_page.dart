@@ -17,10 +17,10 @@ class _CreatePostPageState extends State<CreatePostPage> {
   final TextEditingController _textController = TextEditingController();
   final MediaApiService _mediaService = MediaApiService();
   final List<File> _selectedFiles = [];
-  final List<Map<String, dynamic>> _uploadedMedia = [];
+  final List<String> _uploadedMedia = [];
   bool _isPosting = false;
   bool _isUploading = false;
-  
+
   static const int maxFileCount = 5; // 최대 파일 갯수 제한
 
   Future<void> _pickImages() async {
@@ -46,16 +46,20 @@ class _CreatePostPageState extends State<CreatePostPage> {
       // 선택 가능한 파일 갯수 계산
       final availableSlots = maxFileCount - _selectedFiles.length;
       final filesToAdd = pickedFiles.take(availableSlots).toList();
-      
+
       setState(() {
-        _selectedFiles.addAll(filesToAdd.map((pickedFile) => File(pickedFile.path)));
+        _selectedFiles.addAll(
+          filesToAdd.map((pickedFile) => File(pickedFile.path)),
+        );
       });
-      
+
       // 제한에 도달했을 때 알림
       if (pickedFiles.length > availableSlots) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('파일 갯수 제한으로 ${pickedFiles.length - availableSlots}개 파일이 제외되었습니다.'),
+            content: Text(
+              '파일 갯수 제한으로 ${pickedFiles.length - availableSlots}개 파일이 제외되었습니다.',
+            ),
             backgroundColor: Colors.orange,
           ),
         );
@@ -102,7 +106,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
         _uploadedMedia.addAll(results);
         _isUploading = false;
       });
-      
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('미디어가 성공적으로 업로드되었습니다!'),
@@ -113,12 +117,9 @@ class _CreatePostPageState extends State<CreatePostPage> {
       setState(() {
         _isUploading = false;
       });
-      
+
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('미디어 업로드 실패: $e'),
-          backgroundColor: Colors.red,
-        ),
+        SnackBar(content: Text('미디어 업로드 실패: $e'), backgroundColor: Colors.red),
       );
     }
   }
@@ -176,7 +177,8 @@ class _CreatePostPageState extends State<CreatePostPage> {
 
   @override
   Widget build(BuildContext context) {
-    final bool canPost = _textController.text.isNotEmpty || _selectedFiles.isNotEmpty;
+    final bool canPost =
+        _textController.text.isNotEmpty || _selectedFiles.isNotEmpty;
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -268,12 +270,16 @@ class _CreatePostPageState extends State<CreatePostPage> {
               children: [
                 _buildActionButton(
                   icon: Icons.photo_library,
-                  onTap: _selectedFiles.length >= maxFileCount ? null : _pickImages,
+                  onTap: _selectedFiles.length >= maxFileCount
+                      ? null
+                      : _pickImages,
                   isDisabled: _selectedFiles.length >= maxFileCount,
                 ),
                 _buildActionButton(
                   icon: Icons.videocam,
-                  onTap: _selectedFiles.length >= maxFileCount ? null : _pickVideo,
+                  onTap: _selectedFiles.length >= maxFileCount
+                      ? null
+                      : _pickVideo,
                   isDisabled: _selectedFiles.length >= maxFileCount,
                 ),
                 _buildActionButton(icon: Icons.gif_box_outlined, onTap: () {}),
@@ -306,11 +312,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
           ),
           child: Row(
             children: [
-              Icon(
-                Icons.photo_library,
-                size: 16,
-                color: Colors.grey[600],
-              ),
+              Icon(Icons.photo_library, size: 16, color: Colors.grey[600]),
               const SizedBox(width: 8),
               Text(
                 '${_selectedFiles.length}/$maxFileCount 파일 선택됨',
@@ -323,7 +325,10 @@ class _CreatePostPageState extends State<CreatePostPage> {
               const Spacer(),
               if (_selectedFiles.length >= maxFileCount)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.orange,
                     borderRadius: BorderRadius.circular(4),
@@ -340,9 +345,9 @@ class _CreatePostPageState extends State<CreatePostPage> {
             ],
           ),
         ),
-        
+
         const SizedBox(height: 8),
-        
+
         // 업로드 상태 표시
         if (_isUploading)
           Container(
@@ -370,7 +375,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
               ),
             ),
           ),
-        
+
         // 업로드 완료 표시
         if (_uploadedMedia.isNotEmpty && !_isUploading)
           Container(
@@ -383,11 +388,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
             child: const Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.check_circle,
-                  color: Colors.white,
-                  size: 16,
-                ),
+                Icon(Icons.check_circle, color: Colors.white, size: 16),
                 SizedBox(width: 4),
                 Text(
                   '업로드 완료',
@@ -400,9 +401,9 @@ class _CreatePostPageState extends State<CreatePostPage> {
               ],
             ),
           ),
-        
+
         const SizedBox(height: 8),
-        
+
         // 미디어 그리드
         GridView.builder(
           shrinkWrap: true,
@@ -417,7 +418,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
           itemBuilder: (context, index) {
             final file = _selectedFiles[index];
             final isVideo = _isVideoFile(file);
-            
+
             return Stack(
               children: [
                 ClipRRect(
@@ -486,7 +487,15 @@ class _CreatePostPageState extends State<CreatePostPage> {
 
   bool _isVideoFile(File file) {
     final extension = file.path.split('.').last.toLowerCase();
-    return ['mp4', 'mov', 'avi', 'mkv', 'wmv', 'flv', 'webm'].contains(extension);
+    return [
+      'mp4',
+      'mov',
+      'avi',
+      'mkv',
+      'wmv',
+      'flv',
+      'webm',
+    ].contains(extension);
   }
 
   Widget _buildVideoPreview(File videoFile) {
@@ -495,11 +504,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
       height: double.infinity,
       color: Colors.black,
       child: const Center(
-        child: Icon(
-          Icons.play_circle_outline,
-          color: Colors.white,
-          size: 48,
-        ),
+        child: Icon(Icons.play_circle_outline, color: Colors.white, size: 48),
       ),
     );
   }
@@ -511,8 +516,8 @@ class _CreatePostPageState extends State<CreatePostPage> {
   }) {
     return IconButton(
       icon: Icon(
-        icon, 
-        color: isDisabled ? Colors.grey[400] : const Color(0xFF87E419), 
+        icon,
+        color: isDisabled ? Colors.grey[400] : const Color(0xFF87E419),
         size: 28,
       ),
       onPressed: isDisabled ? null : onTap,

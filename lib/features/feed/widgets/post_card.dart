@@ -44,12 +44,6 @@ class _PostCardState extends State<PostCard> {
         _mediaUrl == null) {
       final firstMedia = widget.post.media!.first;
 
-      // ID가 유효한지 확인
-      if (firstMedia.id.isEmpty) {
-        print('미디어 ID가 비어있음');
-        return;
-      }
-
       // URL이 이미 있는 경우 사용
       if (firstMedia.url.isNotEmpty) {
         setState(() {
@@ -64,7 +58,7 @@ class _PostCardState extends State<PostCard> {
 
       try {
         // 첫 번째 미디어의 URL을 가져옴
-        final url = await _mediaService.getMediaUrl(firstMedia.id);
+        final url = firstMedia.url;
         if (mounted) {
           setState(() {
             _mediaUrl = url;
@@ -292,9 +286,7 @@ class _PostCardState extends State<PostCard> {
 
     // 디버깅: 미디어 정보 출력
     for (int i = 0; i < mediaList.length; i++) {
-      print(
-        'Media $i: ID=${mediaList[i].id}, URL=${mediaList[i].url}, Type=${mediaList[i].type}',
-      );
+      print('Media $i: URL=${mediaList[i].url}, Type=${mediaList[i].type}');
     }
 
     return GridView.builder(

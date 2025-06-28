@@ -91,14 +91,12 @@ enum MediaType { image, video }
 
 // 포스트 미디어 모델
 class PostMedia {
-  final String id;
   final String url;
   final MediaType type;
   final String? thumbnailUrl; // 영상의 경우 썸네일
   final int? duration; // 영상 길이 (초)
 
   PostMedia({
-    required this.id,
     required this.url,
     required this.type,
     this.thumbnailUrl,
@@ -107,7 +105,6 @@ class PostMedia {
 
   factory PostMedia.fromJson(Map<String, dynamic> json) {
     return PostMedia(
-      id: json['id'] ?? '',
       url: json['url'] ?? '',
       type: MediaType.values.firstWhere(
         (e) => e.toString().split('.').last == json['type'],
@@ -120,7 +117,6 @@ class PostMedia {
 
   Map<String, dynamic> toJson() {
     return {
-      'id': id,
       'url': url,
       'type': type.toString().split('.').last,
       'thumbnailUrl': thumbnailUrl,

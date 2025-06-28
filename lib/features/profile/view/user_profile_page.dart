@@ -36,12 +36,13 @@ class _UserProfilePageState extends State<UserProfilePage>
           id: '1',
           username: 'Human',
           userHandle: '@human_account',
-          userAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
+          userAvatar:
+              'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
           content: '오늘의 고양이 관찰 일지 🐾',
           media: [
             PostMedia(
-              id: 'media1',
-              url: 'https://images.unsplash.com/photo-1596854407944-bf87f6fdd49e?w=800&q=80',
+              url:
+                  'https://images.unsplash.com/photo-1596854407944-bf87f6fdd49e?w=800&q=80',
               type: MediaType.image,
             ),
           ],
@@ -56,12 +57,13 @@ class _UserProfilePageState extends State<UserProfilePage>
           id: '2',
           username: 'Human',
           userHandle: '@human_account',
-          userAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
+          userAvatar:
+              'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
           content: '창가에서 햇볕 쬐는 중 ☀️',
           media: [
             PostMedia(
-              id: 'media2',
-              url: 'https://images.unsplash.com/photo-1543852786-1cf6624b9378?w=800&q=80',
+              url:
+                  'https://images.unsplash.com/photo-1543852786-1cf6624b9378?w=800&q=80',
               type: MediaType.image,
             ),
           ],
@@ -101,16 +103,15 @@ class _UserProfilePageState extends State<UserProfilePage>
               ],
               flexibleSpace: FlexibleSpaceBar(
                 background: CachedNetworkImage(
-                  imageUrl: 'https://images.unsplash.com/photo-1548802673-380ab8ebc7b7?w=800&q=80',
+                  imageUrl:
+                      'https://images.unsplash.com/photo-1548802673-380ab8ebc7b7?w=800&q=80',
                   fit: BoxFit.cover,
                   color: Colors.black.withOpacity(0.3),
                   colorBlendMode: BlendMode.darken,
                 ),
               ),
             ),
-            SliverToBoxAdapter(
-              child: _buildProfileHeader(),
-            ),
+            SliverToBoxAdapter(child: _buildProfileHeader()),
             SliverPersistentHeader(
               delegate: _SliverTabBarDelegate(
                 TabBar(
@@ -118,8 +119,13 @@ class _UserProfilePageState extends State<UserProfilePage>
                   labelColor: const Color(0xFF87E419),
                   unselectedLabelColor: Colors.grey[400],
                   indicatorColor: const Color(0xFF87E419),
-                  labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Roboto Mono'),
-                  unselectedLabelStyle: const TextStyle(fontFamily: 'Roboto Mono'),
+                  labelStyle: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'Roboto Mono',
+                  ),
+                  unselectedLabelStyle: const TextStyle(
+                    fontFamily: 'Roboto Mono',
+                  ),
                   tabs: const [
                     Tab(text: 'Posts'),
                     Tab(text: 'Replies'),
@@ -161,16 +167,25 @@ class _UserProfilePageState extends State<UserProfilePage>
                   child: CircleAvatar(
                     radius: 40,
                     backgroundImage: CachedNetworkImageProvider(
-                        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80'),
+                      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
+                    ),
                   ),
                 ),
                 Row(
                   children: [
                     _buildIconButton(context, icon: Icons.mail_outline),
                     const SizedBox(width: 8),
-                    _buildChipButton(context, label: '후원', color: const Color(0xFF87E419)),
+                    _buildChipButton(
+                      context,
+                      label: '후원',
+                      color: const Color(0xFF87E419),
+                    ),
                     const SizedBox(width: 8),
-                    _buildChipButton(context, label: 'Nyan1', color: const Color(0xFF87E419)),
+                    _buildChipButton(
+                      context,
+                      label: 'Nyan1',
+                      color: const Color(0xFF87E419),
+                    ),
                   ],
                 ),
               ],
@@ -221,8 +236,12 @@ class _UserProfilePageState extends State<UserProfilePage>
       ),
     );
   }
-  
-  Widget _buildChipButton(BuildContext context, {required String label, required Color color}) {
+
+  Widget _buildChipButton(
+    BuildContext context, {
+    required String label,
+    required Color color,
+  }) {
     return ActionChip(
       label: Text(label),
       onPressed: () {},
@@ -271,7 +290,8 @@ class _UserProfilePageState extends State<UserProfilePage>
                   borderRadius: BorderRadius.circular(8),
                   image: const DecorationImage(
                     image: CachedNetworkImageProvider(
-                        'https://i.pinimg.com/originals/7c/d2/33/7cd233a3a2d217988229a8f4c9a17112.gif'),
+                      'https://i.pinimg.com/originals/7c/d2/33/7cd233a3a2d217988229a8f4c9a17112.gif',
+                    ),
                     fit: BoxFit.cover,
                   ),
                 ),
@@ -309,7 +329,7 @@ class _UserProfilePageState extends State<UserProfilePage>
       ],
     );
   }
-  
+
   Widget _buildRecentAchievements() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -332,7 +352,10 @@ class _UserProfilePageState extends State<UserProfilePage>
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.white,
                 side: BorderSide(color: Colors.grey[600]!),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -364,11 +387,7 @@ class _UserProfilePageState extends State<UserProfilePage>
               ),
             ),
           ),
-          Icon(
-            Icons.chevron_right,
-            color: Colors.grey[600],
-            size: 20,
-          ),
+          Icon(Icons.chevron_right, color: Colors.grey[600], size: 20),
         ],
       ),
     );
@@ -413,11 +432,11 @@ class _SliverTabBarDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   Widget build(
-      BuildContext context, double shrinkOffset, bool overlapsContent) {
-    return Container(
-      color: const Color(0xFF1A1A1A),
-      child: _tabBar,
-    );
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return Container(color: const Color(0xFF1A1A1A), child: _tabBar);
   }
 
   @override
@@ -425,4 +444,3 @@ class _SliverTabBarDelegate extends SliverPersistentHeaderDelegate {
     return false;
   }
 }
- 

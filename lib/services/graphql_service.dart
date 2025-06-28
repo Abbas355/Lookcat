@@ -23,55 +23,32 @@ class GraphQLService {
     return GraphQLClient(link: link, cache: GraphQLCache());
   }
 
-  // 미디어 데이터를 GraphQL PostMediaInput 형식으로 변환
-  List<Map<String, dynamic>> _convertMediaToGraphQL(
-    List<Map<String, dynamic>> mediaList,
-  ) {
-    return mediaList
-        .map(
-          (media) => {
-            'id': media['id'],
-            'url': media['url'] ?? '', // URL이 없을 경우 빈 문자열
-            'type': media['type'] ?? 'image',
-            'thumbnailUrl': media['thumbnailUrl'],
-            'duration': media['duration'],
-          },
-        )
-        .toList();
-  }
-
   Future<Map<String, dynamic>?> createPost({
     required String content,
-    List<Map<String, dynamic>>? media,
+    List<String>? media,
   }) async {
     print('GraphQL mutation: ');
 
     // 미디어 데이터를 GraphQL 형식으로 변환
-    List<Map<String, dynamic>> graphqlMedia = [];
+    List<String> graphqlMedia = [];
     if (media != null && media.isNotEmpty) {
-      graphqlMedia = _convertMediaToGraphQL(media);
+      graphqlMedia = media;
     }
 
     const String mutation = r'''
-        mutation addPost($content: String!, $media: [PostMediaInput!]) {
-        addPost(content: $content, media: $media) {
-          postId
-          user
+        mutation addPost($input: PostInput!) {
+        addPost(input: $input) {
+          hash
           content
-          media {
-            id
-            url
-            type
-            thumbnailUrl
-            duration
-          }
         }
       }
     ''';
 
     final options = MutationOptions(
       document: gql(mutation),
-      variables: {'content': content, 'media': graphqlMedia},
+      variables: {
+        'input': {'content': content, 'mediaHash': graphqlMedia},
+      },
     );
 
     try {
@@ -99,11 +76,11 @@ class GraphQLService {
     const String query = r'''
     query getPosts($count: Int) {
       getPost(count: $count) {
-        postId
+        hash
         user
         content
         media {
-          id
+          hash
           url
           type
           thumbnailUrl
@@ -138,11 +115,11 @@ class GraphQLService {
     const String query = r'''
     query getMyPosts($count: Int) {
       getMyPosts(count: $count) {
-        postId
+        hash
         user
         content
         media {
-          id
+          hash
           url
           type
           thumbnailUrl
