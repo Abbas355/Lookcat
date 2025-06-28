@@ -38,7 +38,13 @@ class _UserProfilePageState extends State<UserProfilePage>
           userHandle: '@human_account',
           userAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
           content: '오늘의 고양이 관찰 일지 🐾',
-          imageUrl: 'https://images.unsplash.com/photo-1596854407944-bf87f6fdd49e?w=800&q=80',
+          media: [
+            PostMedia(
+              id: 'media1',
+              url: 'https://images.unsplash.com/photo-1596854407944-bf87f6fdd49e?w=800&q=80',
+              type: MediaType.image,
+            ),
+          ],
           likes: 120,
           comments: 15,
           shares: 8,
@@ -52,7 +58,13 @@ class _UserProfilePageState extends State<UserProfilePage>
           userHandle: '@human_account',
           userAvatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
           content: '창가에서 햇볕 쬐는 중 ☀️',
-          imageUrl: 'https://images.unsplash.com/photo-1543852786-1cf6624b9378?w=800&q=80',
+          media: [
+            PostMedia(
+              id: 'media2',
+              url: 'https://images.unsplash.com/photo-1543852786-1cf6624b9378?w=800&q=80',
+              type: MediaType.image,
+            ),
+          ],
           likes: 250,
           comments: 23,
           shares: 12,

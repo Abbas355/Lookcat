@@ -3,8 +3,9 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:intl/intl.dart';
 import '../models/post.dart';
 import 'package:lookcat_flutter/features/profile/view/user_profile_page.dart';
+import 'package:lookcat_flutter/services/media_api_service.dart';
 
-class PostCard extends StatelessWidget {
+class PostCard extends StatefulWidget {
   final Post post;
   final Function(String) onLike;
   final Function(String) onComment;
@@ -23,15 +24,75 @@ class PostCard extends StatelessWidget {
   });
 
   @override
+  State<PostCard> createState() => _PostCardState();
+}
+
+class _PostCardState extends State<PostCard> {
+  final MediaApiService _mediaService = MediaApiService();
+  String? _mediaUrl;
+  bool _isLoadingMedia = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMediaUrl();
+  }
+
+  Future<void> _loadMediaUrl() async {
+    if (widget.post.media != null &&
+        widget.post.media!.isNotEmpty &&
+        _mediaUrl == null) {
+      final firstMedia = widget.post.media!.first;
+
+      // ID가 유효한지 확인
+      if (firstMedia.id.isEmpty) {
+        print('미디어 ID가 비어있음');
+        return;
+      }
+
+      // URL이 이미 있는 경우 사용
+      if (firstMedia.url.isNotEmpty) {
+        setState(() {
+          _mediaUrl = firstMedia.url;
+        });
+        return;
+      }
+
+      setState(() {
+        _isLoadingMedia = true;
+      });
+
+      try {
+        // 첫 번째 미디어의 URL을 가져옴
+        final url = await _mediaService.getMediaUrl(firstMedia.id);
+        if (mounted) {
+          setState(() {
+            _mediaUrl = url;
+            _isLoadingMedia = false;
+          });
+        }
+      } catch (e) {
+        if (mounted) {
+          setState(() {
+            _isLoadingMedia = false;
+          });
+        }
+        print('미디어 URL 로드 실패: $e');
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final isDark = (backgroundColor ?? Colors.white).computeLuminance() < 0.5;
+    final isDark =
+        (widget.backgroundColor ?? Colors.white).computeLuminance() < 0.5;
     final textColor = isDark ? Colors.white : Colors.black;
     final secondaryTextColor = isDark ? Colors.grey[400] : Colors.grey[600];
-
+    print('post.media: ${widget.post.media?.length ?? 0} files');
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: backgroundColor ?? Colors.white,
+        color: widget.backgroundColor ?? Colors.white,
         border: Border(
           bottom: BorderSide(
             color: isDark ? Colors.grey[800]! : Colors.grey[200]!,
@@ -46,7 +107,15 @@ class PostCard extends StatelessWidget {
             onTap: () => _navigateToProfile(context),
             child: CircleAvatar(
               radius: 22,
-              backgroundImage: CachedNetworkImageProvider(post.userAvatar),
+              backgroundImage: widget.post.userAvatar.isNotEmpty
+                  ? CachedNetworkImageProvider(widget.post.userAvatar)
+                  : null,
+              backgroundColor: widget.post.userAvatar.isEmpty
+                  ? Colors.grey[300]
+                  : null,
+              child: widget.post.userAvatar.isEmpty
+                  ? Icon(Icons.person, color: Colors.grey[600])
+                  : null,
             ),
           ),
           const SizedBox(width: 12),
@@ -57,7 +126,7 @@ class PostCard extends StatelessWidget {
                 _buildHeader(context, textColor, secondaryTextColor),
                 const SizedBox(height: 4),
                 Text(
-                  post.content,
+                  widget.post.content,
                   style: TextStyle(
                     fontSize: 15,
                     height: 1.4,
@@ -65,9 +134,10 @@ class PostCard extends StatelessWidget {
                     color: textColor,
                   ),
                 ),
-                if (post.imageUrl != null) ...[
+                if (widget.post.media != null &&
+                    widget.post.media!.isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  _buildImage(),
+                  _buildMediaGrid(),
                 ],
                 const SizedBox(height: 12),
                 _buildActionBar(context, secondaryTextColor),
@@ -90,7 +160,11 @@ class PostCard extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader(BuildContext context, Color textColor, Color? secondaryTextColor) {
+  Widget _buildHeader(
+    BuildContext context,
+    Color textColor,
+    Color? secondaryTextColor,
+  ) {
     return GestureDetector(
       onTap: () => _navigateToProfile(context),
       child: Row(
@@ -102,7 +176,7 @@ class PostCard extends StatelessWidget {
                 style: DefaultTextStyle.of(context).style,
                 children: [
                   TextSpan(
-                    text: post.username,
+                    text: widget.post.username,
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 15,
@@ -111,7 +185,7 @@ class PostCard extends StatelessWidget {
                     ),
                   ),
                   TextSpan(
-                    text: ' ${post.userHandle}',
+                    text: ' ${widget.post.userHandle}',
                     style: TextStyle(
                       fontSize: 15,
                       color: secondaryTextColor,
@@ -119,7 +193,7 @@ class PostCard extends StatelessWidget {
                     ),
                   ),
                   TextSpan(
-                    text: ' · ${post.timeAgo}',
+                    text: ' · ${widget.post.timeAgo}',
                     style: TextStyle(
                       fontSize: 15,
                       color: secondaryTextColor,
@@ -138,28 +212,236 @@ class PostCard extends StatelessWidget {
   }
 
   Widget _buildImage() {
+    if (_isLoadingMedia) {
+      return Container(
+        height: 200,
+        decoration: BoxDecoration(
+          color: Colors.grey[200],
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: const Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              CircularProgressIndicator(color: Color(0xFF87E419)),
+              SizedBox(height: 8),
+              Text(
+                '이미지 로딩 중...',
+                style: TextStyle(color: Colors.grey, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (_mediaUrl == null || _mediaUrl!.isEmpty) {
+      return Container(
+        height: 200,
+        decoration: BoxDecoration(
+          color: Colors.grey[200],
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: const Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.error_outline, color: Colors.grey, size: 32),
+              SizedBox(height: 8),
+              Text(
+                '이미지를 불러올 수 없습니다',
+                style: TextStyle(color: Colors.grey, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: CachedNetworkImage(
-        imageUrl: post.imageUrl!,
+        imageUrl: _mediaUrl!,
         fit: BoxFit.cover,
         width: double.infinity,
+        height: 200,
         placeholder: (context, url) => Container(
           height: 200,
           color: Colors.grey[200],
           child: const Center(
-            child: CircularProgressIndicator(
-              color: Color(0xFF87E419),
-            ),
+            child: CircularProgressIndicator(color: Color(0xFF87E419)),
           ),
         ),
-        errorWidget: (context, url, error) => Container(
-          height: 200,
-          color: Colors.grey[200],
-          child: const Icon(Icons.error),
-        ),
+        errorWidget: (context, url, error) {
+          print('Image load error for URL: $url, Error: $error');
+          return Container(
+            color: Colors.grey[200],
+            child: const Center(
+              child: Icon(Icons.error_outline, color: Colors.grey, size: 32),
+            ),
+          );
+        },
       ),
     );
+  }
+
+  Widget _buildMediaGrid() {
+    final mediaList = widget.post.media!;
+
+    if (mediaList.isEmpty) return const SizedBox.shrink();
+
+    // 디버깅: 미디어 정보 출력
+    for (int i = 0; i < mediaList.length; i++) {
+      print(
+        'Media $i: ID=${mediaList[i].id}, URL=${mediaList[i].url}, Type=${mediaList[i].type}',
+      );
+    }
+
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: mediaList.length == 1 ? 1 : 2,
+        crossAxisSpacing: 4,
+        mainAxisSpacing: 4,
+        childAspectRatio: 1,
+      ),
+      itemCount: mediaList.length,
+      itemBuilder: (context, index) {
+        final media = mediaList[index];
+
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: Stack(
+            children: [
+              // 이미지 또는 영상 썸네일
+              if (media.type == MediaType.image)
+                media.url.isNotEmpty
+                    ? CachedNetworkImage(
+                        imageUrl: media.url,
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                        height: double.infinity,
+                        placeholder: (context, url) => Container(
+                          color: Colors.grey[200],
+                          child: const Center(
+                            child: CircularProgressIndicator(
+                              color: Color(0xFF87E419),
+                            ),
+                          ),
+                        ),
+                        errorWidget: (context, url, error) {
+                          print(
+                            'Image load error for URL: $url, Error: $error',
+                          );
+                          return Container(
+                            color: Colors.grey[200],
+                            child: const Center(
+                              child: Icon(
+                                Icons.error_outline,
+                                color: Colors.grey,
+                                size: 32,
+                              ),
+                            ),
+                          );
+                        },
+                      )
+                    : Container(
+                        width: double.infinity,
+                        height: double.infinity,
+                        color: Colors.grey[200],
+                        child: const Center(
+                          child: Icon(
+                            Icons.error_outline,
+                            color: Colors.grey,
+                            size: 32,
+                          ),
+                        ),
+                      )
+              else
+                // 영상 썸네일
+                Container(
+                  width: double.infinity,
+                  height: double.infinity,
+                  color: Colors.black,
+                  child: Stack(
+                    children: [
+                      if (media.thumbnailUrl != null &&
+                          media.thumbnailUrl!.isNotEmpty)
+                        CachedNetworkImage(
+                          imageUrl: media.thumbnailUrl!,
+                          fit: BoxFit.cover,
+                          width: double.infinity,
+                          height: double.infinity,
+                          errorWidget: (context, url, error) {
+                            print(
+                              'Image load error for URL: $url, Error: $error',
+                            );
+                            return Container(
+                              color: Colors.grey[200],
+                              child: const Center(
+                                child: Icon(
+                                  Icons.error_outline,
+                                  color: Colors.grey,
+                                  size: 32,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      // 재생 버튼
+                      Center(
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.black54,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.play_arrow,
+                            color: Colors.white,
+                            size: 24,
+                          ),
+                        ),
+                      ),
+                      // 영상 길이
+                      if (media.duration != null)
+                        Positioned(
+                          bottom: 8,
+                          right: 8,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black54,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              _formatDuration(media.duration!),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  String _formatDuration(int seconds) {
+    final minutes = seconds ~/ 60;
+    final remainingSeconds = seconds % 60;
+    return '${minutes}:${remainingSeconds.toString().padLeft(2, '0')}';
   }
 
   Widget _buildActionBar(BuildContext context, Color? secondaryTextColor) {
@@ -169,35 +451,35 @@ class PostCard extends StatelessWidget {
         _buildActionButton(
           context: context,
           icon: Icons.chat_bubble_outline,
-          label: _formatCount(post.comments),
-          onTap: () => onComment(post.id),
+          label: _formatCount(widget.post.comments),
+          onTap: () => widget.onComment(widget.post.id),
           color: secondaryTextColor,
         ),
         _buildActionButton(
           context: context,
           icon: Icons.repeat,
-          label: _formatCount(post.shares),
-          onTap: () => onRetweet(post.id),
+          label: _formatCount(widget.post.shares),
+          onTap: () => widget.onRetweet(widget.post.id),
           color: secondaryTextColor,
         ),
         _buildActionButton(
           context: context,
-          icon: post.isLiked ? Icons.favorite : Icons.favorite_border,
-          label: _formatCount(post.likes),
-          color: post.isLiked ? Colors.pink : secondaryTextColor,
-          onTap: () => onLike(post.id),
+          icon: widget.post.isLiked ? Icons.favorite : Icons.favorite_border,
+          label: _formatCount(widget.post.likes),
+          color: widget.post.isLiked ? Colors.pink : secondaryTextColor,
+          onTap: () => widget.onLike(widget.post.id),
         ),
         _buildActionButton(
           context: context,
           icon: Icons.bar_chart,
-          label: _formatCount(post.views),
+          label: _formatCount(widget.post.views),
           onTap: () {},
           color: secondaryTextColor,
         ),
         _buildActionButton(
           context: context,
           icon: Icons.ios_share_outlined,
-          onTap: () => onShare(post.id),
+          onTap: () => widget.onShare(widget.post.id),
           color: secondaryTextColor,
         ),
       ],
@@ -233,9 +515,9 @@ class PostCard extends StatelessWidget {
                 fontFamily: 'Roboto Mono',
               ),
             ),
-          ]
+          ],
         ],
       ),
     );
   }
-} 
+}

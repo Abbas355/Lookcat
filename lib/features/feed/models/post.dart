@@ -4,7 +4,7 @@ class Post {
   final String userHandle;
   final String userAvatar;
   final String content;
-  final String? imageUrl;
+  final List<PostMedia>? media;
   int likes;
   final int comments;
   final int shares;
@@ -18,7 +18,7 @@ class Post {
     required this.userHandle,
     required this.userAvatar,
     required this.content,
-    this.imageUrl,
+    this.media,
     required this.likes,
     required this.comments,
     required this.shares,
@@ -43,13 +43,22 @@ class Post {
   }
 
   factory Post.fromJson(Map<String, dynamic> json) {
+    List<PostMedia>? mediaList;
+    if (json['media'] != null) {
+      mediaList = (json['media'] as List)
+          .map((mediaJson) => PostMedia.fromJson(mediaJson))
+          .toList();
+    }
+
     return Post(
-      id: json['id'] ?? '',
+      id: json['postId'] ?? json['id'] ?? '',
       username: json['username'] ?? '',
       userHandle: json['userHandle'] ?? '',
-      userAvatar: json['userAvatar'] ?? '',
+      userAvatar: json['userAvatar']?.isNotEmpty == true
+          ? json['userAvatar']
+          : 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
       content: json['content'] ?? '',
-      imageUrl: json['imageUrl'] ?? '',
+      media: mediaList,
       likes: json['likes'] ?? 0,
       comments: json['comments'] ?? 0,
       shares: json['shares'] ?? 0,
@@ -66,7 +75,7 @@ class Post {
       'userHandle': userHandle,
       'userAvatar': userAvatar,
       'content': content,
-      'imageUrl': imageUrl,
+      'media': media?.map((m) => m.toJson()).toList(),
       'likes': likes,
       'comments': comments,
       'shares': shares,
@@ -75,4 +84,47 @@ class Post {
       'isLiked': isLiked,
     };
   }
-} 
+}
+
+// 미디어 타입 정의
+enum MediaType { image, video }
+
+// 포스트 미디어 모델
+class PostMedia {
+  final String id;
+  final String url;
+  final MediaType type;
+  final String? thumbnailUrl; // 영상의 경우 썸네일
+  final int? duration; // 영상 길이 (초)
+
+  PostMedia({
+    required this.id,
+    required this.url,
+    required this.type,
+    this.thumbnailUrl,
+    this.duration,
+  });
+
+  factory PostMedia.fromJson(Map<String, dynamic> json) {
+    return PostMedia(
+      id: json['id'] ?? '',
+      url: json['url'] ?? '',
+      type: MediaType.values.firstWhere(
+        (e) => e.toString().split('.').last == json['type'],
+        orElse: () => MediaType.image,
+      ),
+      thumbnailUrl: json['thumbnailUrl'],
+      duration: json['duration'],
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'url': url,
+      'type': type.toString().split('.').last,
+      'thumbnailUrl': thumbnailUrl,
+      'duration': duration,
+    };
+  }
+}
