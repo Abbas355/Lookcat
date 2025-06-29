@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'login_page.dart';
-import '../../../services/auth_api_service.dart';
+import '../service/auth_api_service.dart';
 import '../../home/view/home_page.dart';
 
 class SignUpPage extends StatefulWidget {
@@ -16,7 +16,7 @@ class _SignUpPageState extends State<SignUpPage> {
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   final _usernameController = TextEditingController();
-  
+
   bool _isPasswordVisible = false;
   bool _isConfirmPasswordVisible = false;
   bool _isLoading = false;
@@ -84,7 +84,7 @@ class _SignUpPageState extends State<SignUpPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: 20),
-                
+
                 // 고양이 이미지
                 Container(
                   height: 200,
@@ -93,16 +93,12 @@ class _SignUpPageState extends State<SignUpPage> {
                     color: Colors.grey[200],
                   ),
                   child: const Center(
-                    child: Icon(
-                      Icons.pets,
-                      size: 80,
-                      color: Color(0xFF87E419),
-                    ),
+                    child: Icon(Icons.pets, size: 80, color: Color(0xFF87E419)),
                   ),
                 ),
-                
+
                 const SizedBox(height: 30),
-                
+
                 // 사용자명 입력
                 TextFormField(
                   controller: _usernameController,
@@ -118,9 +114,15 @@ class _SignUpPageState extends State<SignUpPage> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(8),
-                      borderSide: const BorderSide(color: Color(0xFF87E419), width: 2),
+                      borderSide: const BorderSide(
+                        color: Color(0xFF87E419),
+                        width: 2,
+                      ),
                     ),
-                    prefixIcon: const Icon(Icons.person, color: Color(0xFF6B7280)),
+                    prefixIcon: const Icon(
+                      Icons.person,
+                      color: Color(0xFF6B7280),
+                    ),
                   ),
                   validator: (value) {
                     if (value == null || value.isEmpty) {
@@ -132,9 +134,9 @@ class _SignUpPageState extends State<SignUpPage> {
                     return null;
                   },
                 ),
-                
+
                 const SizedBox(height: 16),
-                
+
                 // 이메일 입력
                 TextFormField(
                   controller: _emailController,
@@ -151,23 +153,31 @@ class _SignUpPageState extends State<SignUpPage> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(8),
-                      borderSide: const BorderSide(color: Color(0xFF87E419), width: 2),
+                      borderSide: const BorderSide(
+                        color: Color(0xFF87E419),
+                        width: 2,
+                      ),
                     ),
-                    prefixIcon: const Icon(Icons.email, color: Color(0xFF6B7280)),
+                    prefixIcon: const Icon(
+                      Icons.email,
+                      color: Color(0xFF6B7280),
+                    ),
                   ),
                   validator: (value) {
                     if (value == null || value.isEmpty) {
                       return '이메일을 입력해주세요';
                     }
-                    if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
+                    if (!RegExp(
+                      r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
+                    ).hasMatch(value)) {
                       return '올바른 이메일 형식을 입력해주세요';
                     }
                     return null;
                   },
                 ),
-                
+
                 const SizedBox(height: 16),
-                
+
                 // 비밀번호 입력
                 TextFormField(
                   controller: _passwordController,
@@ -184,12 +194,20 @@ class _SignUpPageState extends State<SignUpPage> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(8),
-                      borderSide: const BorderSide(color: Color(0xFF87E419), width: 2),
+                      borderSide: const BorderSide(
+                        color: Color(0xFF87E419),
+                        width: 2,
+                      ),
                     ),
-                    prefixIcon: const Icon(Icons.lock, color: Color(0xFF6B7280)),
+                    prefixIcon: const Icon(
+                      Icons.lock,
+                      color: Color(0xFF6B7280),
+                    ),
                     suffixIcon: IconButton(
                       icon: Icon(
-                        _isPasswordVisible ? Icons.visibility : Icons.visibility_off,
+                        _isPasswordVisible
+                            ? Icons.visibility
+                            : Icons.visibility_off,
                         color: const Color(0xFF6B7280),
                       ),
                       onPressed: () {
@@ -209,9 +227,9 @@ class _SignUpPageState extends State<SignUpPage> {
                     return null;
                   },
                 ),
-                
+
                 const SizedBox(height: 16),
-                
+
                 // 비밀번호 확인 입력
                 TextFormField(
                   controller: _confirmPasswordController,
@@ -228,17 +246,26 @@ class _SignUpPageState extends State<SignUpPage> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(8),
-                      borderSide: const BorderSide(color: Color(0xFF87E419), width: 2),
+                      borderSide: const BorderSide(
+                        color: Color(0xFF87E419),
+                        width: 2,
+                      ),
                     ),
-                    prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF6B7280)),
+                    prefixIcon: const Icon(
+                      Icons.lock_outline,
+                      color: Color(0xFF6B7280),
+                    ),
                     suffixIcon: IconButton(
                       icon: Icon(
-                        _isConfirmPasswordVisible ? Icons.visibility : Icons.visibility_off,
+                        _isConfirmPasswordVisible
+                            ? Icons.visibility
+                            : Icons.visibility_off,
                         color: const Color(0xFF6B7280),
                       ),
                       onPressed: () {
                         setState(() {
-                          _isConfirmPasswordVisible = !_isConfirmPasswordVisible;
+                          _isConfirmPasswordVisible =
+                              !_isConfirmPasswordVisible;
                         });
                       },
                     ),
@@ -253,9 +280,9 @@ class _SignUpPageState extends State<SignUpPage> {
                     return null;
                   },
                 ),
-                
+
                 const SizedBox(height: 24),
-                
+
                 // 회원가입 버튼
                 SizedBox(
                   height: 50,
@@ -275,7 +302,9 @@ class _SignUpPageState extends State<SignUpPage> {
                             height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Colors.white,
+                              ),
                             ),
                           )
                         : const Text(
@@ -288,9 +317,9 @@ class _SignUpPageState extends State<SignUpPage> {
                           ),
                   ),
                 ),
-                
+
                 const SizedBox(height: 16),
-                
+
                 // 로그인 페이지로 이동
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -326,4 +355,4 @@ class _SignUpPageState extends State<SignUpPage> {
       ),
     );
   }
-} 
+}

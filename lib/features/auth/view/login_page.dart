@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'signup_page.dart';
 import '../../home/view/home_page.dart';
+import '../service/auth_api_service.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -11,9 +13,9 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController(text: 'lunatic157@gmail.com');
+  final _emailController = TextEditingController(text: 'lunatic1574@gmail.com');
   final _passwordController = TextEditingController(text: 'Kmnr1574!');
-  
+  final _secureStorage = const FlutterSecureStorage();
   bool _isPasswordVisible = false;
   bool _isLoading = false;
   bool _rememberMe = false;
@@ -25,25 +27,35 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  void _handleLogin() {
-    if (_formKey.currentState!.validate()) {
-      setState(() {
-        _isLoading = true;
-      });
-      
-      // TODO: 로그인 로직 구현
-      Future.delayed(const Duration(seconds: 2), () {
-        setState(() {
-          _isLoading = false;
-        });
-        // 로그인 성공 시 HomePage로 이동
-        Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(
-            builder: (context) => const HomePage(),
-          ),
-          (route) => false, // 모든 이전 페이지 제거
-        );
-      });
+  Future<void> _handleLogin() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isLoading = true);
+    final api = AuthApiService();
+    var token = '';
+    try {
+      // 1) 로그인 API 호출
+      token = await api.login(
+        email: _emailController.text.trim(),
+        password: _passwordController.text.trim(),
+      );
+      print('token@@@@@@@@@: $token');
+
+      // 2) Secure Storage에 토큰 저장
+      await _secureStorage.write(key: 'jwt_token', value: token);
+
+      // 3) 로그인 성공 → HomePage로 이동
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const HomePage()),
+        (route) => false,
+      );
+    } catch (e) {
+      // 에러 발생 시 사용자에게 알림
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('로그인 실패: ${e.toString()}')));
+    } finally {
+      setState(() => _isLoading = false);
     }
   }
 
@@ -84,7 +96,7 @@ class _LoginPageState extends State<LoginPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: 20),
-                
+
                 // 고양이 이미지
                 Container(
                   height: 200,
@@ -93,16 +105,12 @@ class _LoginPageState extends State<LoginPage> {
                     color: Colors.grey[200],
                   ),
                   child: const Center(
-                    child: Icon(
-                      Icons.pets,
-                      size: 80,
-                      color: Color(0xFF87E419),
-                    ),
+                    child: Icon(Icons.pets, size: 80, color: Color(0xFF87E419)),
                   ),
                 ),
-                
+
                 const SizedBox(height: 30),
-                
+
                 // 이메일 입력
                 TextFormField(
                   controller: _emailController,
@@ -119,23 +127,31 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(8),
-                      borderSide: const BorderSide(color: Color(0xFF87E419), width: 2),
+                      borderSide: const BorderSide(
+                        color: Color(0xFF87E419),
+                        width: 2,
+                      ),
                     ),
-                    prefixIcon: const Icon(Icons.email, color: Color(0xFF6B7280)),
+                    prefixIcon: const Icon(
+                      Icons.email,
+                      color: Color(0xFF6B7280),
+                    ),
                   ),
                   validator: (value) {
                     if (value == null || value.isEmpty) {
                       return '이메일을 입력해주세요';
                     }
-                    if (!RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
+                    if (!RegExp(
+                      r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$',
+                    ).hasMatch(value)) {
                       return '올바른 이메일 형식을 입력해주세요';
                     }
                     return null;
                   },
                 ),
-                
+
                 const SizedBox(height: 16),
-                
+
                 // 비밀번호 입력
                 TextFormField(
                   controller: _passwordController,
@@ -152,12 +168,20 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(8),
-                      borderSide: const BorderSide(color: Color(0xFF87E419), width: 2),
+                      borderSide: const BorderSide(
+                        color: Color(0xFF87E419),
+                        width: 2,
+                      ),
                     ),
-                    prefixIcon: const Icon(Icons.lock, color: Color(0xFF6B7280)),
+                    prefixIcon: const Icon(
+                      Icons.lock,
+                      color: Color(0xFF6B7280),
+                    ),
                     suffixIcon: IconButton(
                       icon: Icon(
-                        _isPasswordVisible ? Icons.visibility : Icons.visibility_off,
+                        _isPasswordVisible
+                            ? Icons.visibility
+                            : Icons.visibility_off,
                         color: const Color(0xFF6B7280),
                       ),
                       onPressed: () {
@@ -174,9 +198,9 @@ class _LoginPageState extends State<LoginPage> {
                     return null;
                   },
                 ),
-                
+
                 const SizedBox(height: 16),
-                
+
                 // 로그인 유지 및 비밀번호 찾기
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -215,9 +239,9 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ],
                 ),
-                
+
                 const SizedBox(height: 24),
-                
+
                 // 로그인 버튼
                 SizedBox(
                   height: 50,
@@ -237,7 +261,9 @@ class _LoginPageState extends State<LoginPage> {
                             height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Colors.white,
+                              ),
                             ),
                           )
                         : const Text(
@@ -250,9 +276,9 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                   ),
                 ),
-                
+
                 const SizedBox(height: 24),
-                
+
                 // 소셜 로그인 버튼들
                 const Text(
                   '또는',
@@ -263,9 +289,9 @@ class _LoginPageState extends State<LoginPage> {
                     fontSize: 14,
                   ),
                 ),
-                
+
                 const SizedBox(height: 16),
-                
+
                 // Apple 로그인 버튼
                 Container(
                   width: double.infinity,
@@ -278,11 +304,7 @@ class _LoginPageState extends State<LoginPage> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(
-                        Icons.apple,
-                        color: Colors.white,
-                        size: 24,
-                      ),
+                      const Icon(Icons.apple, color: Colors.white, size: 24),
                       const SizedBox(width: 8),
                       Text(
                         'Apple로 로그인',
@@ -296,9 +318,9 @@ class _LoginPageState extends State<LoginPage> {
                     ],
                   ),
                 ),
-                
+
                 const SizedBox(height: 12),
-                
+
                 // Kakao 로그인 버튼
                 Container(
                   width: double.infinity,
@@ -306,16 +328,15 @@ class _LoginPageState extends State<LoginPage> {
                   decoration: BoxDecoration(
                     color: const Color(0xFFFEE500),
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFFEE500), width: 1),
+                    border: Border.all(
+                      color: const Color(0xFFFEE500),
+                      width: 1,
+                    ),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(
-                        Icons.chat_bubble,
-                        color: Colors.black87,
-                        size: 24,
-                      ),
+                      Icon(Icons.chat_bubble, color: Colors.black87, size: 24),
                       const SizedBox(width: 8),
                       Text(
                         'Kakao로 로그인',
@@ -329,9 +350,9 @@ class _LoginPageState extends State<LoginPage> {
                     ],
                   ),
                 ),
-                
+
                 const SizedBox(height: 24),
-                
+
                 // 회원가입 페이지로 이동
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -369,4 +390,4 @@ class _LoginPageState extends State<LoginPage> {
       ),
     );
   }
-} 
+}
