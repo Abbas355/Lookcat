@@ -5,7 +5,18 @@ import '../../feed/widgets/post_card.dart';
 import 'package:lookcat_flutter/features/home/widgets/bottom_navigation.dart';
 
 class UserProfilePage extends StatefulWidget {
-  const UserProfilePage({super.key});
+  final bool isOwnProfile;
+  final bool isEmbedded; // 다른 페이지에 임베드될 때 사용
+  final String? userId; // 다른 사용자 프로필일 때 사용
+  final Function(double)? onScroll; // 스크롤 콜백 추가
+
+  const UserProfilePage({
+    super.key,
+    this.isOwnProfile = false,
+    this.isEmbedded = false,
+    this.userId,
+    this.onScroll,
+  });
 
   @override
   State<UserProfilePage> createState() => _UserProfilePageState();
@@ -15,6 +26,9 @@ class _UserProfilePageState extends State<UserProfilePage>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final List<Post> _posts = [];
+  double _lastScrollOffset = 0.0;
+  bool _isScrolling = false;
+  final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
@@ -26,6 +40,7 @@ class _UserProfilePageState extends State<UserProfilePage>
   @override
   void dispose() {
     _tabController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -78,35 +93,68 @@ class _UserProfilePageState extends State<UserProfilePage>
     });
   }
 
+  void _onScroll(double offset) {
+    if (!_isScrolling) {
+      _isScrolling = true;
+      Future.delayed(const Duration(milliseconds: 100), () {
+        _isScrolling = false;
+      });
+    } else {
+      return; // 중복 스크롤 이벤트 방지
+    }
+
+    if (widget.onScroll != null) {
+      widget.onScroll!(offset);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF1A1A1A),
-      body: NestedScrollView(
+    final body = NotificationListener<ScrollNotification>(
+      onNotification: (ScrollNotification scrollInfo) {
+        _onScroll(scrollInfo.metrics.pixels);
+        return false;
+      },
+      child: NestedScrollView(
+        controller: _scrollController, // 스크롤 컨트롤러 추가
         headerSliverBuilder: (context, innerBoxIsScrolled) {
           return [
             SliverAppBar(
-              backgroundColor: const Color(0xFF1A1A1A),
+              backgroundColor: Colors.white,
               expandedHeight: 140.0,
               floating: false,
               pinned: true,
               elevation: 0,
-              leading: IconButton(
-                icon: const Icon(Icons.arrow_back),
-                onPressed: () => Navigator.of(context).pop(),
-              ),
+              automaticallyImplyLeading:
+                  !widget.isEmbedded, // 임베드된 경우 뒤로가기 버튼 숨김
+              leading: widget.isEmbedded
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.arrow_back, color: Colors.black),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
               actions: [
-                IconButton(
-                  icon: const Icon(Icons.more_horiz),
-                  onPressed: () {},
-                ),
+                if (widget.isOwnProfile)
+                  IconButton(
+                    icon: const Icon(Icons.settings, color: Colors.black),
+                    onPressed: () {
+                      // 설정 페이지로 이동
+                    },
+                  )
+                else
+                  IconButton(
+                    icon: const Icon(Icons.more_horiz, color: Colors.black),
+                    onPressed: () {
+                      // 신고 또는 기타 옵션
+                    },
+                  ),
               ],
               flexibleSpace: FlexibleSpaceBar(
                 background: CachedNetworkImage(
                   imageUrl:
                       'https://images.unsplash.com/photo-1548802673-380ab8ebc7b7?w=800&q=80',
                   fit: BoxFit.cover,
-                  color: Colors.black.withOpacity(0.3),
+                  color: Colors.black.withOpacity(0.2),
                   colorBlendMode: BlendMode.darken,
                 ),
               ),
@@ -117,7 +165,7 @@ class _UserProfilePageState extends State<UserProfilePage>
                 TabBar(
                   controller: _tabController,
                   labelColor: const Color(0xFF87E419),
-                  unselectedLabelColor: Colors.grey[400],
+                  unselectedLabelColor: Colors.grey[600],
                   indicatorColor: const Color(0xFF87E419),
                   labelStyle: const TextStyle(
                     fontWeight: FontWeight.bold,
@@ -147,6 +195,12 @@ class _UserProfilePageState extends State<UserProfilePage>
         ),
       ),
     );
+
+    if (widget.isEmbedded) {
+      return body;
+    } else {
+      return Scaffold(backgroundColor: Colors.white, body: body);
+    }
   }
 
   Widget _buildProfileHeader() {
@@ -163,7 +217,7 @@ class _UserProfilePageState extends State<UserProfilePage>
               children: [
                 const CircleAvatar(
                   radius: 44,
-                  backgroundColor: Color(0xFF1A1A1A),
+                  backgroundColor: Colors.white,
                   child: CircleAvatar(
                     radius: 40,
                     backgroundImage: CachedNetworkImageProvider(
@@ -173,19 +227,29 @@ class _UserProfilePageState extends State<UserProfilePage>
                 ),
                 Row(
                   children: [
-                    _buildIconButton(context, icon: Icons.mail_outline),
-                    const SizedBox(width: 8),
-                    _buildChipButton(
-                      context,
-                      label: '후원',
-                      color: const Color(0xFF87E419),
-                    ),
-                    const SizedBox(width: 8),
-                    _buildChipButton(
-                      context,
-                      label: 'Nyan1',
-                      color: const Color(0xFF87E419),
-                    ),
+                    if (!widget.isOwnProfile) ...[
+                      _buildIconButton(context, icon: Icons.mail_outline),
+                      const SizedBox(width: 8),
+                    ],
+                    if (widget.isOwnProfile)
+                      _buildChipButton(
+                        context,
+                        label: '프로필 편집',
+                        color: const Color(0xFF87E419),
+                      )
+                    else ...[
+                      _buildChipButton(
+                        context,
+                        label: '후원',
+                        color: const Color(0xFF87E419),
+                      ),
+                      const SizedBox(width: 8),
+                      _buildChipButton(
+                        context,
+                        label: '팔로우',
+                        color: const Color(0xFF87E419),
+                      ),
+                    ],
                   ],
                 ),
               ],
@@ -194,7 +258,7 @@ class _UserProfilePageState extends State<UserProfilePage>
             const Text(
               'Human',
               style: TextStyle(
-                color: Colors.white,
+                color: Colors.black,
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
                 fontFamily: 'Roboto Mono',
@@ -204,7 +268,7 @@ class _UserProfilePageState extends State<UserProfilePage>
             Text(
               '고양이와 함께하는 일상을 공유합니다.\nDM은 언제나 환영!',
               style: TextStyle(
-                color: Colors.grey[400],
+                color: Colors.grey[600],
                 fontSize: 14,
                 fontFamily: 'Roboto Mono',
                 height: 1.4,
@@ -213,6 +277,10 @@ class _UserProfilePageState extends State<UserProfilePage>
             const SizedBox(height: 16),
             _buildStatsAndHousing(),
             const SizedBox(height: 24),
+            if (widget.isOwnProfile) ...[
+              _buildPersonalInfo(),
+              const SizedBox(height: 24),
+            ],
             _buildRecentAchievements(),
             const SizedBox(height: 16),
           ],
@@ -221,14 +289,64 @@ class _UserProfilePageState extends State<UserProfilePage>
     );
   }
 
+  Widget _buildPersonalInfo() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          '개인정보',
+          style: TextStyle(
+            color: Colors.black,
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            fontFamily: 'Roboto Mono',
+          ),
+        ),
+        const SizedBox(height: 12),
+        _buildInfoRow('이메일', 'human@example.com'),
+        _buildInfoRow('전화번호', '010-1234-5678'),
+        _buildInfoRow('가입일', '2024년 1월 15일'),
+      ],
+    );
+  }
+
+  Widget _buildInfoRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8.0),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 80,
+            child: Text(
+              label,
+              style: TextStyle(
+                color: Colors.grey[600],
+                fontSize: 14,
+                fontFamily: 'Roboto Mono',
+              ),
+            ),
+          ),
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.black,
+              fontSize: 14,
+              fontFamily: 'Roboto Mono',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildIconButton(BuildContext context, {required IconData icon}) {
     return Container(
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.grey[600]!, width: 1),
+        border: Border.all(color: Colors.grey[400]!, width: 1),
       ),
       child: IconButton(
-        icon: Icon(icon, color: Colors.white, size: 20),
+        icon: Icon(icon, color: Colors.black, size: 20),
         onPressed: () {},
         constraints: const BoxConstraints(),
         padding: const EdgeInsets.all(8),
@@ -275,7 +393,7 @@ class _UserProfilePageState extends State<UserProfilePage>
             ),
           ),
           VerticalDivider(
-            color: Colors.grey[800],
+            color: Colors.grey[300],
             thickness: 1,
             width: 32,
             indent: 8,
@@ -311,7 +429,7 @@ class _UserProfilePageState extends State<UserProfilePage>
           child: Text(
             label,
             style: TextStyle(
-              color: Colors.grey[400],
+              color: Colors.grey[600],
               fontSize: 14,
               fontFamily: 'Roboto Mono',
             ),
@@ -320,7 +438,7 @@ class _UserProfilePageState extends State<UserProfilePage>
         Text(
           value,
           style: const TextStyle(
-            color: Colors.white,
+            color: Colors.black,
             fontSize: 16,
             fontWeight: FontWeight.bold,
             fontFamily: 'Roboto Mono',
@@ -340,7 +458,7 @@ class _UserProfilePageState extends State<UserProfilePage>
             const Text(
               'Recent Achievements',
               style: TextStyle(
-                color: Colors.white,
+                color: Colors.black,
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
                 fontFamily: 'Roboto Mono',
@@ -350,8 +468,8 @@ class _UserProfilePageState extends State<UserProfilePage>
               onPressed: () {},
               child: const Text('Details'),
               style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.white,
-                side: BorderSide(color: Colors.grey[600]!),
+                foregroundColor: Colors.black,
+                side: BorderSide(color: Colors.grey[400]!),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 8,
@@ -381,13 +499,13 @@ class _UserProfilePageState extends State<UserProfilePage>
             child: Text(
               achievement,
               style: TextStyle(
-                color: Colors.grey[300],
+                color: Colors.grey[700],
                 fontSize: 14,
                 fontFamily: 'Roboto Mono',
               ),
             ),
           ),
-          Icon(Icons.chevron_right, color: Colors.grey[600], size: 20),
+          Icon(Icons.chevron_right, color: Colors.grey[500], size: 20),
         ],
       ),
     );
@@ -400,21 +518,51 @@ class _UserProfilePageState extends State<UserProfilePage>
       itemBuilder: (context, index) {
         return PostCard(
           post: _posts[index],
-          backgroundColor: const Color(0xFF1A1A1A),
+          backgroundColor: Colors.white,
           onLike: (id) {},
           onComment: (id) {},
           onRetweet: (id) {},
           onShare: (id) {},
+          onProfileTap: () {
+            // 내 프로필 페이지에서 프로필 클릭 시 새로고침
+            _refreshProfile();
+          },
         );
       },
     );
+  }
+
+  void _refreshProfile() {
+    // 스크롤을 맨 위로 올리기
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.easeInOut,
+      );
+    }
+
+    // 화면 새로고침 효과 (깜빡임)
+    setState(() {
+      // 상태를 임시로 변경했다가 되돌려서 화면 새로고침 효과 생성
+    });
+
+    // 잠시 후 데이터 다시 로드 (실제 새로고침 효과)
+    Future.delayed(const Duration(milliseconds: 100), () {
+      if (mounted) {
+        setState(() {
+          // 여기서 실제로 데이터를 다시 로드할 수 있습니다
+          print('프로필 새로고침 완료');
+        });
+      }
+    });
   }
 
   Widget _buildEmptyTab(String message) {
     return Center(
       child: Text(
         message,
-        style: TextStyle(color: Colors.grey[400], fontFamily: 'Roboto Mono'),
+        style: TextStyle(color: Colors.grey[600], fontFamily: 'Roboto Mono'),
       ),
     );
   }
@@ -436,7 +584,7 @@ class _SliverTabBarDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    return Container(color: const Color(0xFF1A1A1A), child: _tabBar);
+    return Container(color: Colors.white, child: _tabBar);
   }
 
   @override

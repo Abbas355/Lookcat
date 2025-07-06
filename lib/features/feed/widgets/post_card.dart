@@ -12,6 +12,7 @@ class PostCard extends StatefulWidget {
   final Function(String) onRetweet;
   final Function(String) onShare;
   final Color? backgroundColor;
+  final VoidCallback? onProfileTap; // 프로필 클릭 콜백 추가
 
   const PostCard({
     super.key,
@@ -21,6 +22,7 @@ class PostCard extends StatefulWidget {
     required this.onRetweet,
     required this.onShare,
     this.backgroundColor,
+    this.onProfileTap, // 프로필 클릭 콜백 추가
   });
 
   @override
@@ -98,7 +100,7 @@ class _PostCardState extends State<PostCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           GestureDetector(
-            onTap: () => _navigateToProfile(context),
+            onTap: () => _handleProfileTap(context),
             child: CircleAvatar(
               radius: 22,
               backgroundImage: widget.post.userAvatar.isNotEmpty
@@ -143,6 +145,17 @@ class _PostCardState extends State<PostCard> {
     );
   }
 
+  void _handleProfileTap(BuildContext context) {
+    // 콜백이 제공된 경우 콜백 실행 (내 프로필 페이지에서 새로고침)
+    if (widget.onProfileTap != null) {
+      widget.onProfileTap!();
+      return;
+    }
+
+    // 기본 동작: 다른 사용자 프로필로 네비게이션
+    _navigateToProfile(context);
+  }
+
   void _navigateToProfile(BuildContext context) {
     // To avoid navigating to the same page again.
     if (ModalRoute.of(context)?.settings.name == '/profile') return;
@@ -160,7 +173,7 @@ class _PostCardState extends State<PostCard> {
     Color? secondaryTextColor,
   ) {
     return GestureDetector(
-      onTap: () => _navigateToProfile(context),
+      onTap: () => _handleProfileTap(context),
       child: Row(
         children: [
           Expanded(

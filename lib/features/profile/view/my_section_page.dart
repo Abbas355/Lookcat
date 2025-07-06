@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:lookcat_flutter/features/camera/view/camera_page.dart';
 import 'package:lookcat_flutter/features/my_cat/view/my_cat_page.dart';
-import 'package:lookcat_flutter/features/profile/view/profile_page.dart';
+import 'package:lookcat_flutter/features/profile/view/user_profile_page.dart';
+import 'package:lookcat_flutter/features/profile/widgets/animated_bottom_navigation.dart';
+import 'package:lookcat_flutter/features/mailbox/view/mailbox_page.dart';
+import 'package:lookcat_flutter/features/house/view/house_page.dart';
+import 'package:lookcat_flutter/features/home/view/home_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class MySectionPage extends StatefulWidget {
   const MySectionPage({super.key});
@@ -11,63 +16,131 @@ class MySectionPage extends StatefulWidget {
 }
 
 class _MySectionPageState extends State<MySectionPage> {
-  int _currentIndex = 2; // Default to 'Me' tab
+  int _currentIndex = 0; // Default to 'My Cat' tab
+  bool _isBottomNavVisible = true;
+  double _lastScrollOffset = 0.0;
+  bool _isScrolling = false;
+  late List<Widget> _pages;
+  static const String _lastTabKey = 'my_section_last_tab';
 
-  // 'Home' is a placeholder for now.
-  final List<Widget> _pages = [
-    const Center(child: Text('My Section Home')), 
-    const CameraPage(),
-    const ProfilePage(), 
-    const MyCatPage(),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _pages = [
+      const MyCatPage(),
+      const MailboxPage(),
+      const HousePage(),
+      UserProfilePage(
+        isOwnProfile: true,
+        isEmbedded: true,
+        onScroll: _onProfileScroll, // 스크롤 콜백 전달
+      ),
+    ];
+    _loadLastTab();
+  }
+
+  Future<void> _loadLastTab() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final lastTab = prefs.getInt(_lastTabKey);
+      if (lastTab != null && lastTab >= 0 && lastTab < _pages.length) {
+        setState(() {
+          _currentIndex = lastTab;
+        });
+        print('마지막 탭 복원: $_currentIndex');
+      } else {
+        print('마지막 탭 없음, 기본값 사용: $_currentIndex');
+      }
+    } catch (e) {
+      print('마지막 탭 로드 실패: $e');
+    }
+  }
+
+  Future<void> _saveLastTab() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_lastTabKey, _currentIndex);
+      print('마지막 탭 저장: $_currentIndex');
+    } catch (e) {
+      print('마지막 탭 저장 실패: $e');
+    }
+  }
 
   void _onTabTapped(int index) {
-    if (index == 0) {
-      // Special handling for 'Home' tab if it should exit the section
-      // For now, it just switches the view.
-    }
     setState(() {
       _currentIndex = index;
     });
+    _saveLastTab(); // 탭 변경 시 저장
+  }
+
+  void _onBackPressed() {
+    // Feed 탭으로 이동하기 위해 HomePage로 직접 이동
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (context) => const HomePage()),
+      (route) => false, // 모든 이전 라우트 제거
+    );
+  }
+
+  void _onProfileScroll(double offset) {
+    if (_isScrolling) return; // 중복 스크롤 이벤트 방지
+
+    _isScrolling = true;
+    Future.delayed(const Duration(milliseconds: 50), () {
+      _isScrolling = false;
+    });
+
+    final delta = offset - _lastScrollOffset;
+
+    // 디버그 로그 추가
+    print(
+      'Profile Scroll: offset=$offset, delta=$delta, isVisible=$_isBottomNavVisible',
+    );
+
+    // 스크롤 방향 감지 (임계값 설정)
+    if (delta > 10 && _isBottomNavVisible) {
+      // 아래로 스크롤 - 하단바 숨김
+      print('Hiding bottom nav in profile');
+      setState(() {
+        _isBottomNavVisible = false;
+      });
+    } else if (delta < -10 && !_isBottomNavVisible) {
+      // 위로 스크롤 - 하단바 표시
+      print('Showing bottom nav in profile');
+      setState(() {
+        _isBottomNavVisible = true;
+      });
+    }
+    _lastScrollOffset = offset;
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _pages,
+      extendBody: true, // 하단바가 사라질 때 콘텐츠가 확장되도록 설정
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Color(0xFF1F2937)),
+          onPressed: _onBackPressed,
+        ),
+        title: const Text(
+          'My Section',
+          style: TextStyle(
+            color: Color(0xFF1F2937),
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        centerTitle: true,
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        onTap: _onTabTapped,
-        type: BottomNavigationBarType.fixed,
-        backgroundColor: Colors.white,
-        showSelectedLabels: true,
-        showUnselectedLabels: true,
-        selectedItemColor: const Color(0xFF1F2937),
-        unselectedItemColor: Colors.grey[600],
-        selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-        unselectedLabelStyle: const TextStyle(fontSize: 12),
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home),
-            label: 'Home',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.camera_alt),
-            label: 'Camera',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.person),
-            label: 'Me',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.pets),
-            label: 'My Cat',
-          ),
-        ],
-      ),
+      body: IndexedStack(index: _currentIndex, children: _pages),
+      bottomNavigationBar: _isBottomNavVisible
+          ? AnimatedBottomNavigation(
+              currentIndex: _currentIndex,
+              onTap: _onTabTapped,
+              isVisible: _isBottomNavVisible,
+            )
+          : null, // 하단바가 사라질 때 null로 설정
     );
   }
-} 
+}

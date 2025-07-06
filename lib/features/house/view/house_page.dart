@@ -4,8 +4,8 @@ import 'package:lookcat_flutter/features/camera/view/live_feed_page.dart';
 import 'package:lookcat_flutter/features/my_cat/view/my_cat_room_page.dart';
 import 'package:lookcat_flutter/features/profile/view/settings_page.dart';
 
-class ProfilePage extends StatelessWidget {
-  const ProfilePage({super.key});
+class HousePage extends StatelessWidget {
+  const HousePage({super.key});
 
   @override
   Widget build(BuildContext context) {
