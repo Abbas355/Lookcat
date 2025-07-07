@@ -3,18 +3,18 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../../feed/models/post.dart';
 import '../../feed/widgets/post_card.dart';
 import 'package:lookcat_flutter/features/home/widgets/bottom_navigation.dart';
+import 'package:lookcat_flutter/services/graphql_service.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class UserProfilePage extends StatefulWidget {
-  final bool isOwnProfile;
   final bool isEmbedded; // 다른 페이지에 임베드될 때 사용
-  final String? userId; // 다른 사용자 프로필일 때 사용
+  final String? userHandle; // 사용자 프로필일 때 사용
   final Function(double)? onScroll; // 스크롤 콜백 추가
 
   const UserProfilePage({
     super.key,
-    this.isOwnProfile = false,
     this.isEmbedded = false,
-    this.userId,
+    this.userHandle,
     this.onScroll,
   });
 
@@ -29,12 +29,17 @@ class _UserProfilePageState extends State<UserProfilePage>
   double _lastScrollOffset = 0.0;
   bool _isScrolling = false;
   final ScrollController _scrollController = ScrollController();
+  final GraphQLService _graphQLService = GraphQLService();
+  bool _isLoading = false;
+  bool _isOwnProfile = false;
+  bool _isProfileCheckComplete = false; // 프로필 확인 완료 플래그
 
   @override
   void initState() {
     super.initState();
+    print('userHandle2: ${widget.userHandle}');
     _tabController = TabController(length: 3, vsync: this);
-    _loadUserPosts();
+    _initializeProfile();
   }
 
   @override
@@ -44,53 +49,94 @@ class _UserProfilePageState extends State<UserProfilePage>
     super.dispose();
   }
 
-  void _loadUserPosts() {
+  Future<void> _initializeProfile() async {
+    // 프로필 확인과 게시물 로드를 병렬로 실행
+    await Future.wait([_checkIfOwnProfile(), _loadUserPosts()]);
+  }
+
+  Future<void> _loadUserPosts() async {
+    if (_isLoading) return;
+
     setState(() {
-      _posts.addAll([
-        Post(
-          id: '1',
-          username: 'Human',
-          userHandle: '@human_account',
-          userAvatar:
-              'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
-          content: '오늘의 고양이 관찰 일지 🐾',
-          media: [
-            PostMedia(
-              url:
-                  'https://images.unsplash.com/photo-1596854407944-bf87f6fdd49e?w=800&q=80',
-              type: MediaType.image,
-            ),
-          ],
-          likes: 120,
-          comments: 15,
-          shares: 8,
-          views: 2200,
-          timestamp: DateTime.now().subtract(const Duration(days: 1)),
-          isLiked: true,
-        ),
-        Post(
-          id: '2',
-          username: 'Human',
-          userHandle: '@human_account',
-          userAvatar:
-              'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
-          content: '창가에서 햇볕 쬐는 중 ☀️',
-          media: [
-            PostMedia(
-              url:
-                  'https://images.unsplash.com/photo-1543852786-1cf6624b9378?w=800&q=80',
-              type: MediaType.image,
-            ),
-          ],
-          likes: 250,
-          comments: 23,
-          shares: 12,
-          views: 4500,
-          timestamp: DateTime.now().subtract(const Duration(days: 3)),
-          isLiked: false,
-        ),
-      ]);
+      _isLoading = true;
     });
+
+    try {
+      List<Post> posts;
+
+      if (widget.userHandle != null && widget.userHandle != '') {
+        // 모든 경우에 fetchUserPostsByUserId 사용
+        // 백엔드에서 사용자 인증과 권한을 처리
+        print('widget.userHandle: ${widget.userHandle}');
+        posts = await _graphQLService.fetchUserPostsByUserId(
+          userHandle: widget.userHandle!,
+          count: 20,
+        );
+      } else {
+        // userHandle이 없는 경우 빈 리스트
+        print('widget.userHandle is null');
+        posts = [];
+      }
+
+      if (mounted) {
+        setState(() {
+          _posts.clear();
+          _posts.addAll(posts);
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      print('게시물 로드 오류: $e');
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+        // 오류 발생 시 사용자에게 알림
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('게시물을 불러오는데 실패했습니다: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _checkIfOwnProfile() async {
+    try {
+      // 서버에서 현재 사용자 정보를 가져와서 비교 (토큰 기반 검증)
+      final currentUserHandle = await FlutterSecureStorage().read(
+        key: 'userHandle',
+      );
+      print('currentUserHandle: $currentUserHandle');
+      if (currentUserHandle != null && widget.userHandle != null) {
+        final isOwn = currentUserHandle == widget.userHandle;
+        print('isOwn: $isOwn');
+        if (mounted) {
+          setState(() {
+            _isOwnProfile = isOwn;
+            _isProfileCheckComplete = true;
+          });
+        }
+      } else {
+        // 사용자 정보를 가져올 수 없는 경우 보안상 false로 설정
+        if (mounted) {
+          setState(() {
+            _isOwnProfile = false;
+            _isProfileCheckComplete = true;
+          });
+        }
+      }
+    } catch (e) {
+      print('현재 사용자 확인 오류: $e');
+      // 오류 발생 시 보안상 false로 설정
+      if (mounted) {
+        setState(() {
+          _isOwnProfile = false;
+          _isProfileCheckComplete = true;
+        });
+      }
+    }
   }
 
   void _onScroll(double offset) {
@@ -134,14 +180,14 @@ class _UserProfilePageState extends State<UserProfilePage>
                       onPressed: () => Navigator.of(context).pop(),
                     ),
               actions: [
-                if (widget.isOwnProfile)
+                if (_isProfileCheckComplete && _isOwnProfile)
                   IconButton(
                     icon: const Icon(Icons.settings, color: Colors.black),
                     onPressed: () {
                       // 설정 페이지로 이동
                     },
                   )
-                else
+                else if (_isProfileCheckComplete && !_isOwnProfile)
                   IconButton(
                     icon: const Icon(Icons.more_horiz, color: Colors.black),
                     onPressed: () {
@@ -227,17 +273,17 @@ class _UserProfilePageState extends State<UserProfilePage>
                 ),
                 Row(
                   children: [
-                    if (!widget.isOwnProfile) ...[
+                    if (_isProfileCheckComplete && !_isOwnProfile) ...[
                       _buildIconButton(context, icon: Icons.mail_outline),
                       const SizedBox(width: 8),
                     ],
-                    if (widget.isOwnProfile)
+                    if (_isProfileCheckComplete && _isOwnProfile)
                       _buildChipButton(
                         context,
                         label: '프로필 편집',
                         color: const Color(0xFF87E419),
                       )
-                    else ...[
+                    else if (_isProfileCheckComplete && !_isOwnProfile) ...[
                       _buildChipButton(
                         context,
                         label: '후원',
@@ -277,7 +323,7 @@ class _UserProfilePageState extends State<UserProfilePage>
             const SizedBox(height: 16),
             _buildStatsAndHousing(),
             const SizedBox(height: 24),
-            if (widget.isOwnProfile) ...[
+            if (_isProfileCheckComplete && _isOwnProfile) ...[
               _buildPersonalInfo(),
               const SizedBox(height: 24),
             ],
@@ -512,23 +558,62 @@ class _UserProfilePageState extends State<UserProfilePage>
   }
 
   Widget _buildUserPosts() {
-    return ListView.builder(
-      itemCount: _posts.length,
-      padding: EdgeInsets.zero,
-      itemBuilder: (context, index) {
-        return PostCard(
-          post: _posts[index],
-          backgroundColor: Colors.white,
-          onLike: (id) {},
-          onComment: (id) {},
-          onRetweet: (id) {},
-          onShare: (id) {},
-          onProfileTap: () {
-            // 내 프로필 페이지에서 프로필 클릭 시 새로고침
-            _refreshProfile();
-          },
-        );
-      },
+    if (_isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(color: Color(0xFF87E419)),
+      );
+    }
+
+    if (_posts.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.post_add, size: 64, color: Colors.grey[400]),
+            const SizedBox(height: 16),
+            Text(
+              '게시물이 없습니다',
+              style: TextStyle(
+                color: Colors.grey[600],
+                fontSize: 16,
+                fontFamily: 'Roboto Mono',
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _isOwnProfile ? '첫 번째 게시물을 작성해보세요!' : '이 사용자는 아직 게시물을 작성하지 않았습니다',
+              style: TextStyle(
+                color: Colors.grey[500],
+                fontSize: 14,
+                fontFamily: 'Roboto Mono',
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _loadUserPosts,
+      color: const Color(0xFF87E419),
+      child: ListView.builder(
+        itemCount: _posts.length,
+        padding: EdgeInsets.zero,
+        itemBuilder: (context, index) {
+          return PostCard(
+            post: _posts[index],
+            backgroundColor: Colors.white,
+            onLike: (id) {},
+            onComment: (id) {},
+            onRetweet: (id) {},
+            onShare: (id) {},
+            onProfileTap: () {
+              // 내 프로필 페이지에서 프로필 클릭 시 새로고침
+              _refreshProfile();
+            },
+          );
+        },
+      ),
     );
   }
 
@@ -542,20 +627,8 @@ class _UserProfilePageState extends State<UserProfilePage>
       );
     }
 
-    // 화면 새로고침 효과 (깜빡임)
-    setState(() {
-      // 상태를 임시로 변경했다가 되돌려서 화면 새로고침 효과 생성
-    });
-
-    // 잠시 후 데이터 다시 로드 (실제 새로고침 효과)
-    Future.delayed(const Duration(milliseconds: 100), () {
-      if (mounted) {
-        setState(() {
-          // 여기서 실제로 데이터를 다시 로드할 수 있습니다
-          print('프로필 새로고침 완료');
-        });
-      }
-    });
+    // 데이터 다시 로드
+    _loadUserPosts();
   }
 
   Widget _buildEmptyTab(String message) {

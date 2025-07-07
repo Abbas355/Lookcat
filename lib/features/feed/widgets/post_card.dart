@@ -161,7 +161,9 @@ class _PostCardState extends State<PostCard> {
     if (ModalRoute.of(context)?.settings.name == '/profile') return;
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (context) => const UserProfilePage(),
+        builder: (context) => UserProfilePage(
+          userHandle: widget.post.userHandle, // userHandle 사용
+        ),
         settings: const RouteSettings(name: '/profile'),
       ),
     );

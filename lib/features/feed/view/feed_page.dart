@@ -29,6 +29,7 @@ class _FeedPageState extends State<FeedPage> {
     print('Loading posts...');
     try {
       final posts = await GraphQLService().fetchPosts(count: 10);
+      print('posts!!!!!!!!: ${posts[0].userHandle}');
       setState(() {
         _posts
           ..clear()

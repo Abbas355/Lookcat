@@ -77,7 +77,7 @@ class GraphQLService {
     query getPosts($count: Int) {
       getPost(count: $count) {
         hash
-        user
+        userHandle
         content
         media {
           hash
@@ -111,12 +111,15 @@ class GraphQLService {
     }
   }
 
-  Future<List<Post>> fetchMyPosts({int? count}) async {
+  Future<List<Post>> fetchUserPostsByUserId({
+    required String userHandle,
+    int? count,
+  }) async {
     const String query = r'''
-    query getMyPosts($count: Int) {
-      getMyPosts(count: $count) {
+    query getUserPosts($userHandle: String!, $count: Int) {
+      getUserPosts(userHandle: $userHandle, count: $count) {
         hash
-        user
+        userHandle
         content
         media {
           hash
@@ -131,7 +134,7 @@ class GraphQLService {
 
     final options = QueryOptions(
       document: gql(query),
-      variables: count != null ? {'count': count} : {},
+      variables: {'userHandle': userHandle, if (count != null) 'count': count},
     );
 
     try {
@@ -141,12 +144,48 @@ class GraphQLService {
       if (result.hasException) {
         throw Exception(result.exception.toString());
       }
-      final List<dynamic> data = result.data?['getMyPosts'] ?? [];
+      final List<dynamic> data = result.data?['getUserPosts'] ?? [];
       return data.map((json) => Post.fromJson(json)).toList();
     } catch (e, stack) {
       print('GraphQL ERROR: $e');
       print('STACK: $stack');
       rethrow;
+    }
+  }
+
+  // 보안 강화된 현재 사용자 정보 가져오기 (서버에서 토큰 기반으로 검증)
+  Future<Map<String, dynamic>?> getCurrentUserInfo() async {
+    const String query = r'''
+    query getCurrentUser {
+      viewer {
+        id
+        handle
+        nickname
+        email
+      }
+    }
+  ''';
+
+    final options = QueryOptions(document: gql(query));
+
+    try {
+      final client = await getClient();
+      final result = await client.query(options);
+
+      if (result.hasException) {
+        throw Exception(result.exception.toString());
+      }
+
+      final viewer = result.data?['viewer'];
+      if (viewer != null) {
+        // 서버에서 받은 정보를 그대로 반환 (클라이언트 저장소 신뢰하지 않음)
+        return viewer as Map<String, dynamic>;
+      }
+      return null;
+    } catch (e, stack) {
+      print('GraphQL ERROR: $e');
+      print('STACK: $stack');
+      return null;
     }
   }
 }

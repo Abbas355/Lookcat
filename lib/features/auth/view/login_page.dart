@@ -34,17 +34,14 @@ class _LoginPageState extends State<LoginPage> {
     final api = AuthApiService();
     var token = '';
     try {
-      // 1) 로그인 API 호출
+      // 1) 로그인 API 호출 (토큰은 API 서비스에서 자동 저장됨)
       token = await api.login(
         email: _emailController.text.trim(),
         password: _passwordController.text.trim(),
       );
       print('token@@@@@@@@@: $token');
 
-      // 2) Secure Storage에 토큰 저장
-      await _secureStorage.write(key: 'jwt_token', value: token);
-
-      // 3) 로그인 성공 → HomePage로 이동
+      // 2) 로그인 성공 → HomePage로 이동
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const HomePage()),
         (route) => false,

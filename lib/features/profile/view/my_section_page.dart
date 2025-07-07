@@ -6,6 +6,7 @@ import 'package:lookcat_flutter/features/profile/widgets/animated_bottom_navigat
 import 'package:lookcat_flutter/features/mailbox/view/mailbox_page.dart';
 import 'package:lookcat_flutter/features/house/view/house_page.dart';
 import 'package:lookcat_flutter/features/home/view/home_page.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class MySectionPage extends StatefulWidget {
@@ -22,21 +23,33 @@ class _MySectionPageState extends State<MySectionPage> {
   bool _isScrolling = false;
   late List<Widget> _pages;
   static const String _lastTabKey = 'my_section_last_tab';
+  String? _userHandle;
 
   @override
   void initState() {
     super.initState();
-    _pages = [
-      const MyCatPage(),
-      const MailboxPage(),
-      const HousePage(),
-      UserProfilePage(
-        isOwnProfile: true,
-        isEmbedded: true,
-        onScroll: _onProfileScroll, // 스크롤 콜백 전달
-      ),
-    ];
-    _loadLastTab();
+    _loadUserHandle();
+  }
+
+  Future<void> _loadUserHandle() async {
+    _userHandle = await FlutterSecureStorage().read(key: 'userHandle');
+    print('userHandle1: $_userHandle');
+    if (mounted) {
+      setState(() {
+        // UserProfilePage를 다시 생성하여 userHandle 전달
+        _pages = [
+          const MyCatPage(),
+          const MailboxPage(),
+          const HousePage(),
+          UserProfilePage(
+            userHandle: _userHandle,
+            isEmbedded: true,
+            onScroll: _onProfileScroll,
+          ),
+        ];
+      });
+      _loadLastTab();
+    }
   }
 
   Future<void> _loadLastTab() async {
@@ -115,6 +128,15 @@ class _MySectionPageState extends State<MySectionPage> {
 
   @override
   Widget build(BuildContext context) {
+    // _pages가 아직 초기화되지 않은 경우 로딩 표시
+    if (_pages == null) {
+      return const Scaffold(
+        body: Center(
+          child: CircularProgressIndicator(color: Color(0xFF87E419)),
+        ),
+      );
+    }
+
     return Scaffold(
       extendBody: true, // 하단바가 사라질 때 콘텐츠가 확장되도록 설정
       appBar: AppBar(
