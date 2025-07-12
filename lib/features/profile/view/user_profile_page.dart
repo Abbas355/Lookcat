@@ -5,6 +5,8 @@ import '../../feed/widgets/post_card.dart';
 import 'package:lookcat_flutter/features/home/widgets/bottom_navigation.dart';
 import 'package:lookcat_flutter/services/graphql_service.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'user_profile_edit_page.dart';
+import 'package:lookcat_flutter/services/media_api_service.dart'; // Added import for MediaApiService
 
 class UserProfilePage extends StatefulWidget {
   final bool isEmbedded; // 다른 페이지에 임베드될 때 사용
@@ -77,9 +79,29 @@ class _UserProfilePageState extends State<UserProfilePage>
         userHandle: widget.userHandle!,
       );
 
+      print('userProfile: $userProfile');
+      // 이미지 핸들(hash) → signed URL 변환
+      String? profileImgUrl;
+      String? headerImgUrl;
+      final mediaService = MediaApiService();
+
+      if (userProfile?['profileImg'] != null &&
+          userProfile!['profileImg'].toString().isNotEmpty) {
+        profileImgUrl = userProfile['profileImg'];
+      }
+      if (userProfile?['headerImg'] != null &&
+          userProfile!['headerImg'].toString().isNotEmpty) {
+        headerImgUrl = userProfile['headerImg'];
+      }
+      print('@@@@@@@@@@@@@@@profileImgUrl: $profileImgUrl');
+      print('@@@@@@@@@@@@@@@headerImgUrl: $headerImgUrl');
       if (mounted) {
         setState(() {
-          _userProfile = userProfile;
+          _userProfile = {
+            ...?userProfile,
+            'profileImg': profileImgUrl,
+            'headerImg': headerImgUrl,
+          };
           _isProfileLoading = false;
         });
       }
@@ -474,6 +496,15 @@ class _UserProfilePageState extends State<UserProfilePage>
                         context,
                         label: '프로필 편집',
                         color: const Color(0xFF87E419),
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (context) => UserProfileEditPage(
+                                initialProfile: _userProfile,
+                              ),
+                            ),
+                          );
+                        },
                       )
                     else if (_isProfileCheckComplete && !_isOwnProfile) ...[
                       _buildChipButton(
@@ -608,10 +639,11 @@ class _UserProfilePageState extends State<UserProfilePage>
     BuildContext context, {
     required String label,
     required Color color,
+    VoidCallback? onTap,
   }) {
     return ActionChip(
       label: Text(label),
-      onPressed: () {},
+      onPressed: onTap,
       backgroundColor: color,
       labelStyle: const TextStyle(
         color: Colors.black,

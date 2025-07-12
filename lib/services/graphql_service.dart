@@ -231,4 +231,36 @@ class GraphQLService {
       return null;
     }
   }
+
+  Future<void> updateProfile({
+    String? headerImg,
+    String? profileImg,
+    String? nickname,
+    String? userId,
+    String? bio,
+  }) async {
+    const String mutation = r'''
+      mutation updateProfile(
+        $input: UpdateProfileInput!
+      ) {
+        updateProfile(input: $input)
+      }
+    ''';
+    final variables = {
+      'input': {
+        if (headerImg != null) 'headerImg': headerImg,
+        if (profileImg != null) 'profileImg': profileImg,
+        if (nickname != null) 'nickname': nickname,
+        if (userId != null) 'userId': userId,
+        if (bio != null) 'bio': bio,
+      },
+    };
+    final client = await getClient();
+    final result = await client.mutate(
+      MutationOptions(document: gql(mutation), variables: variables),
+    );
+    if (result.hasException) {
+      throw Exception(result.exception.toString());
+    }
+  }
 }

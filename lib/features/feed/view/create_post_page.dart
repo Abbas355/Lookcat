@@ -101,7 +101,11 @@ class _CreatePostPageState extends State<CreatePostPage> {
 
     try {
       // 서버의 다중 파일 업로드 API 사용
-      final results = await _mediaService.uploadMultipleFiles(_selectedFiles);
+      final results = await _mediaService.uploadMultipleFiles(
+        _selectedFiles,
+        "feed",
+        "dummy",
+      );
       setState(() {
         _uploadedMedia.addAll(results);
         _isUploading = false;

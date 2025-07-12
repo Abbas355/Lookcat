@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -41,7 +42,11 @@ class MediaApiService {
   }
 
   // 내부 업로드 메서드
-  Future<List<String>> uploadMultipleFiles(List<File> files) async {
+  Future<List<String>> uploadMultipleFiles(
+    List<File> files,
+    String mediaType,
+    String usedFor,
+  ) async {
     try {
       final token = await _getToken();
       if (token == null) {
@@ -71,7 +76,11 @@ class MediaApiService {
         );
       }
 
-      final headers = {'Authorization': 'Bearer $token'};
+      final headers = {
+        'Authorization': 'Bearer $token',
+        'mediaType': mediaType,
+        'usedFor': usedFor,
+      };
 
       final response = await _dio.post(
         '/hpdf/media/upload-multiple',
@@ -105,5 +114,24 @@ class MediaApiService {
       print('General exception: $e');
       throw Exception('업로드 중 오류가 발생했습니다: $e');
     }
+  }
+
+  Future<String> getSignedUrl(
+    String handle,
+    String mediaType,
+    String usedFor,
+  ) async {
+    final token = await _getToken();
+    final response = await _dio.get(
+      '$baseUrl/hpdf/media/juseyong',
+      queryParameters: {
+        'handle': handle,
+        'mediaType': mediaType,
+        'usedFor': usedFor,
+      },
+      options: Options(headers: {'Authorization': 'Bearer $token'}),
+    );
+    final map = jsonDecode(response.data);
+    return map['url'].toString();
   }
 }
