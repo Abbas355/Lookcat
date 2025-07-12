@@ -188,4 +188,47 @@ class GraphQLService {
       return null;
     }
   }
+
+  // 사용자 프로필 정보 가져오기
+  Future<Map<String, dynamic>?> getUserProfile({
+    required String userHandle,
+  }) async {
+    const String query = r'''
+    query getUserProfile($userHandle: String!) {
+      user(handle: $userHandle) {
+        handle
+        headerImg
+        profileImg
+        nickname
+        userId
+        bio
+      }
+    }
+  ''';
+
+    final options = QueryOptions(
+      document: gql(query),
+      variables: {'userHandle': userHandle},
+    );
+
+    try {
+      final client = await getClient();
+      final result = await client.query(options);
+
+      if (result.hasException) {
+        throw Exception(result.exception.toString());
+      }
+
+      final userProfile = result.data?['user'];
+      print('userProfile: $userProfile');
+      if (userProfile != null) {
+        return userProfile as Map<String, dynamic>;
+      }
+      return null;
+    } catch (e, stack) {
+      print('GraphQL ERROR: $e');
+      print('STACK: $stack');
+      return null;
+    }
+  }
 }

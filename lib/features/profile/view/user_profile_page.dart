@@ -34,6 +34,10 @@ class _UserProfilePageState extends State<UserProfilePage>
   bool _isOwnProfile = false;
   bool _isProfileCheckComplete = false; // 프로필 확인 완료 플래그
 
+  // 사용자 프로필 정보
+  Map<String, dynamic>? _userProfile;
+  bool _isProfileLoading = false;
+
   @override
   void initState() {
     super.initState();
@@ -50,8 +54,50 @@ class _UserProfilePageState extends State<UserProfilePage>
   }
 
   Future<void> _initializeProfile() async {
-    // 프로필 확인과 게시물 로드를 병렬로 실행
-    await Future.wait([_checkIfOwnProfile(), _loadUserPosts()]);
+    // 프로필 확인, 게시물 로드, 프로필 정보 로드를 병렬로 실행
+    await Future.wait([
+      _checkIfOwnProfile(),
+      _loadUserPosts(),
+      _loadUserProfile(),
+    ]);
+  }
+
+  // 사용자 프로필 정보 로드
+  Future<void> _loadUserProfile() async {
+    if (widget.userHandle == null || widget.userHandle!.isEmpty) {
+      return;
+    }
+
+    setState(() {
+      _isProfileLoading = true;
+    });
+
+    try {
+      final userProfile = await _graphQLService.getUserProfile(
+        userHandle: widget.userHandle!,
+      );
+
+      if (mounted) {
+        setState(() {
+          _userProfile = userProfile;
+          _isProfileLoading = false;
+        });
+      }
+    } catch (e) {
+      print('프로필 정보 로드 오류: $e');
+      if (mounted) {
+        setState(() {
+          _isProfileLoading = false;
+        });
+        // 오류 발생 시 사용자에게 알림
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('프로필 정보를 불러오는데 실패했습니다: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _loadUserPosts() async {
@@ -196,13 +242,39 @@ class _UserProfilePageState extends State<UserProfilePage>
                   ),
               ],
               flexibleSpace: FlexibleSpaceBar(
-                background: CachedNetworkImage(
-                  imageUrl:
-                      'https://images.unsplash.com/photo-1548802673-380ab8ebc7b7?w=800&q=80',
-                  fit: BoxFit.cover,
-                  color: Colors.black.withOpacity(0.2),
-                  colorBlendMode: BlendMode.darken,
-                ),
+                background: _isProfileLoading
+                    ? Container(
+                        color: Colors.grey[200],
+                        child: const Center(
+                          child: CircularProgressIndicator(
+                            color: Color(0xFF87E419),
+                          ),
+                        ),
+                      )
+                    : CachedNetworkImage(
+                        imageUrl:
+                            _userProfile?['headerImg'] ??
+                            'https://images.unsplash.com/photo-1548802673-380ab8ebc7b7?w=800&q=80',
+                        fit: BoxFit.cover,
+                        color: Colors.black.withOpacity(0.2),
+                        colorBlendMode: BlendMode.darken,
+                        placeholder: (context, url) => Container(
+                          color: Colors.grey[200],
+                          child: const Center(
+                            child: CircularProgressIndicator(
+                              color: Color(0xFF87E419),
+                            ),
+                          ),
+                        ),
+                        errorWidget: (context, url, error) => Container(
+                          color: Colors.grey[200],
+                          child: const Icon(
+                            Icons.image,
+                            color: Colors.grey,
+                            size: 50,
+                          ),
+                        ),
+                      ),
               ),
             ),
             SliverToBoxAdapter(child: _buildProfileHeader()),
@@ -250,8 +322,76 @@ class _UserProfilePageState extends State<UserProfilePage>
   }
 
   Widget _buildProfileHeader() {
+    if (_isProfileLoading) {
+      return Transform.translate(
+        offset: const Offset(0, 0),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Container(
+                    width: 88,
+                    height: 88,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.grey[300],
+                    ),
+                  ),
+                  Container(
+                    width: 80,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: Colors.grey[300],
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: 120,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: Colors.grey[300],
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                width: 80,
+                height: 16,
+                decoration: BoxDecoration(
+                  color: Colors.grey[300],
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: Colors.grey[300],
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              const SizedBox(height: 16),
+              _buildStatsAndHousing(),
+              const SizedBox(height: 24),
+              _buildRecentAchievements(),
+              const SizedBox(height: 16),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Transform.translate(
-      offset: const Offset(0, -40),
+      offset: const Offset(0, 0),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Column(
@@ -261,14 +401,66 @@ class _UserProfilePageState extends State<UserProfilePage>
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                const CircleAvatar(
+                CircleAvatar(
                   radius: 44,
                   backgroundColor: Colors.white,
-                  child: CircleAvatar(
-                    radius: 40,
-                    backgroundImage: CachedNetworkImageProvider(
-                      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
-                    ),
+                  child: ClipOval(
+                    child: _userProfile?['profileImg'] != null
+                        ? CachedNetworkImage(
+                            imageUrl: _userProfile!['profileImg'],
+                            width: 80,
+                            height: 80,
+                            fit: BoxFit.cover,
+                            placeholder: (context, url) => Container(
+                              width: 80,
+                              height: 80,
+                              color: Colors.grey[300],
+                              child: const Center(
+                                child: CircularProgressIndicator(
+                                  color: Color(0xFF87E419),
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                            ),
+                            errorWidget: (context, url, error) => Container(
+                              width: 80,
+                              height: 80,
+                              color: Colors.grey[300],
+                              child: const Icon(
+                                Icons.person,
+                                color: Colors.grey,
+                                size: 40,
+                              ),
+                            ),
+                          )
+                        : CachedNetworkImage(
+                            imageUrl:
+                                'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
+                            width: 80,
+                            height: 80,
+                            fit: BoxFit.cover,
+                            placeholder: (context, url) => Container(
+                              width: 80,
+                              height: 80,
+                              color: Colors.grey[300],
+                              child: const Center(
+                                child: CircularProgressIndicator(
+                                  color: Color(0xFF87E419),
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                            ),
+                            errorWidget: (context, url, error) => Container(
+                              width: 80,
+                              height: 80,
+                              color: Colors.grey[300],
+                              child: const Icon(
+                                Icons.person,
+                                color: Colors.grey,
+                                size: 40,
+                              ),
+                            ),
+                          ),
                   ),
                 ),
                 Row(
@@ -301,9 +493,9 @@ class _UserProfilePageState extends State<UserProfilePage>
               ],
             ),
             const SizedBox(height: 12),
-            const Text(
-              'Human',
-              style: TextStyle(
+            Text(
+              _userProfile?['nickname'] ?? '사용자',
+              style: const TextStyle(
                 color: Colors.black,
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
@@ -311,8 +503,19 @@ class _UserProfilePageState extends State<UserProfilePage>
               ),
             ),
             const SizedBox(height: 4),
+            if (_userProfile?['userId'] != null) ...[
+              Text(
+                '@${_userProfile!['userId']}',
+                style: TextStyle(
+                  color: Colors.grey[600],
+                  fontSize: 16,
+                  fontFamily: 'Roboto Mono',
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
             Text(
-              '고양이와 함께하는 일상을 공유합니다.\nDM은 언제나 환영!',
+              _userProfile?['bio'] ?? '고양이와 함께하는 일상을 공유합니다.\nDM은 언제나 환영!',
               style: TextStyle(
                 color: Colors.grey[600],
                 fontSize: 14,
@@ -629,6 +832,7 @@ class _UserProfilePageState extends State<UserProfilePage>
 
     // 데이터 다시 로드
     _loadUserPosts();
+    _loadUserProfile();
   }
 
   Widget _buildEmptyTab(String message) {
