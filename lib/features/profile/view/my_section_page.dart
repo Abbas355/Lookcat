@@ -24,6 +24,7 @@ class _MySectionPageState extends State<MySectionPage> {
   late List<Widget> _pages;
   static const String _lastTabKey = 'my_section_last_tab';
   String? _userHandle;
+  final GlobalKey<MyCatPageState> _myCatPageKey = GlobalKey<MyCatPageState>();
 
   @override
   void initState() {
@@ -155,7 +156,13 @@ class _MySectionPageState extends State<MySectionPage> {
         ),
         centerTitle: true,
       ),
-      body: IndexedStack(index: _currentIndex, children: _pages),
+      body: IndexedStack(
+        index: _currentIndex,
+        children: [
+          MyCatPage(key: _myCatPageKey),
+          ..._pages.sublist(1),
+        ],
+      ),
       bottomNavigationBar: _isBottomNavVisible
           ? AnimatedBottomNavigation(
               currentIndex: _currentIndex,
@@ -163,6 +170,16 @@ class _MySectionPageState extends State<MySectionPage> {
               isVisible: _isBottomNavVisible,
             )
           : null, // 하단바가 사라질 때 null로 설정
+      floatingActionButton: _currentIndex == 0
+          ? FloatingActionButton(
+              onPressed: () =>
+                  _myCatPageKey.currentState?.showAddCatBottomSheet(),
+              backgroundColor: Colors.orange.shade400,
+              child: const Icon(Icons.pets, color: Colors.white),
+              tooltip: '고양이 등록',
+            )
+          : null,
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
     );
   }
 }

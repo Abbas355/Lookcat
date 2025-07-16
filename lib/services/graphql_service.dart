@@ -152,7 +152,7 @@ class GraphQLService {
       rethrow;
     }
   }
-
+  /*
   // 보안 강화된 현재 사용자 정보 가져오기 (서버에서 토큰 기반으로 검증)
   Future<Map<String, dynamic>?> getCurrentUserInfo() async {
     const String query = r'''
@@ -187,7 +187,7 @@ class GraphQLService {
       print('STACK: $stack');
       return null;
     }
-  }
+  }*/
 
   // 사용자 프로필 정보 가져오기
   Future<Map<String, dynamic>?> getUserProfile({
@@ -261,6 +261,55 @@ class GraphQLService {
     );
     if (result.hasException) {
       throw Exception(result.exception.toString());
+    }
+  }
+
+  // 고양이 프로필 등록/수정
+  Future<String> updateCatProfile({
+    required String userHandle,
+    String? catHandle,
+    required String catName,
+    required String hometown,
+    required String birthday,
+    String? profileImg,
+    String? bio,
+    String? catId,
+  }) async {
+    const String mutation = r'''
+      mutation UpdateCatProfile( $input: UpdateCatProfileInput!) {
+        updateCatProfile(input:  $input)
+      }
+    ''';
+
+    final input = {
+      "user_handle": userHandle,
+      "cat_handle": catHandle,
+      "cat_name": catName,
+      "hometown": hometown,
+      "birthday": birthday,
+      "profile_img": profileImg,
+      "bio": bio ?? "",
+      "cat_id": catId ?? "",
+    };
+
+    final options = MutationOptions(
+      document: gql(mutation),
+      variables: {"input": input},
+    );
+    print('input: $input');
+    try {
+      final client = await getClient();
+      final result = await client.mutate(options);
+
+      if (result.hasException) {
+        throw Exception(result.exception.toString());
+      }
+
+      return result.data?['updateCatProfile'] as String;
+    } catch (e, stack) {
+      print('GraphQL ERROR: $e');
+      print('STACK: $stack');
+      rethrow;
     }
   }
 }
