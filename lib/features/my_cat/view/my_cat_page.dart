@@ -39,13 +39,75 @@ class Cat {
   final CatVillage village;
   final DateTime birthday;
   final XFile? image;
+  final String? catHandle;
+  final String? catId;
+  final String? bio;
 
   Cat({
     required this.name,
     required this.village,
     required this.birthday,
     this.image,
+    this.catHandle,
+    this.catId,
+    this.bio,
   });
+
+  // GraphQL 데이터로부터 Cat 객체 생성
+  factory Cat.fromGraphQL(Map<String, dynamic> data) {
+    return Cat(
+      name: data['cat_name'] ?? '',
+      village: _parseHometown(data['hometown'] ?? ''),
+      birthday: _parseBirthday(data['birthday']),
+      catHandle: data['cat_handle'],
+      catId: data['cat_id'],
+      bio: data['bio'],
+    );
+  }
+
+  // hometown 문자열을 CatVillage enum으로 변환
+  static CatVillage _parseHometown(String hometown) {
+    switch (hometown.toLowerCase()) {
+      case 'catnip hill':
+      case 'catniphill':
+      case 'catnipHill':
+        return CatVillage.catnipHill;
+      case 'tuna alley':
+      case 'tunaalley':
+      case 'tunaAlley':
+        return CatVillage.tunaAlley;
+      case 'tofu street':
+      case 'tofustreet':
+      case 'tofuStreet':
+        return CatVillage.tofuStreet;
+      case 'cloud garden':
+      case 'cloudgarden':
+      case 'cloudGarden':
+        return CatVillage.cloudGarden;
+      case 'cat town':
+      case 'cattown':
+      case 'catTown':
+        return CatVillage.catTown;
+      case 'cat street':
+      case 'catstreet':
+      case 'catStreet':
+        return CatVillage.catStreet;
+      default:
+        return CatVillage.catnipHill; // 기본값
+    }
+  }
+
+  // birthday 문자열을 DateTime으로 변환
+  static DateTime _parseBirthday(String? birthdayStr) {
+    if (birthdayStr == null || birthdayStr.isEmpty) {
+      return DateTime.now();
+    }
+    try {
+      return DateTime.parse(birthdayStr);
+    } catch (e) {
+      return DateTime.now();
+    }
+  }
 }
 
 class MyCatPage extends StatefulWidget {
@@ -58,6 +120,47 @@ class MyCatPage extends StatefulWidget {
 class MyCatPageState extends State<MyCatPage> {
   final List<Cat> _cats = [];
   final GraphQLService _graphQLService = GraphQLService();
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCats();
+  }
+
+  // 서버에서 고양이 목록 로드
+  Future<void> _loadCats() async {
+    try {
+      setState(() => _isLoading = true);
+
+      final userHandle = await const FlutterSecureStorage().read(
+        key: 'userHandle',
+      );
+      if (userHandle == null) {
+        throw Exception('유저 정보를 불러올 수 없습니다. 다시 로그인해주세요.');
+      }
+
+      final catsData = await _graphQLService.getCatUsersByUserHandle(
+        userHandle: userHandle,
+      );
+
+      setState(() {
+        _cats.clear();
+        _cats.addAll(catsData.map((data) => Cat.fromGraphQL(data)));
+        _isLoading = false;
+      });
+    } catch (e) {
+      setState(() => _isLoading = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('고양이 목록 로드 실패: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
 
   void showAddCatBottomSheet() {
     String? name;
@@ -218,17 +321,22 @@ class MyCatPageState extends State<MyCatPage> {
                                       profileImg:
                                           image?.path, // 실제 업로드 필요시 별도 처리
                                     );
-                                    setState(() {
-                                      _cats.add(
-                                        Cat(
-                                          name: name!,
-                                          village: village!,
-                                          birthday: birthday!,
-                                          image: image,
+                                    Navigator.pop(context);
+                                    // 등록 후 목록 새로고침
+                                    await _loadCats();
+                                    // 성공 메시지 표시
+                                    if (mounted) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            '${name} 고양이가 등록되었습니다!',
+                                          ),
+                                          backgroundColor: Colors.green,
                                         ),
                                       );
-                                    });
-                                    Navigator.pop(context);
+                                    }
                                   } catch (e) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(content: Text('등록 실패: $e')),
@@ -268,35 +376,40 @@ class MyCatPageState extends State<MyCatPage> {
 
   @override
   Widget build(BuildContext context) {
-    return _cats.isEmpty
+    return _isLoading
+        ? const Center(child: CircularProgressIndicator())
+        : _cats.isEmpty
         ? const Center(child: Text('아직 등록된 고양이가 없어요!'))
-        : ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: _cats.length,
-            itemBuilder: (context, index) {
-              final cat = _cats[index];
-              return Card(
-                margin: const EdgeInsets.symmetric(vertical: 8),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                elevation: 4,
-                child: ListTile(
-                  leading: cat.image == null
-                      ? const CircleAvatar(child: Icon(Icons.pets))
-                      : CircleAvatar(
-                          backgroundImage: FileImage(File(cat.image!.path)),
-                        ),
-                  title: Text(
-                    cat.name,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+        : RefreshIndicator(
+            onRefresh: _loadCats,
+            child: ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: _cats.length,
+              itemBuilder: (context, index) {
+                final cat = _cats[index];
+                return Card(
+                  margin: const EdgeInsets.symmetric(vertical: 8),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                  subtitle: Text(
-                    '${cat.village.displayName} | ${cat.birthday.year}-${cat.birthday.month}-${cat.birthday.day}',
+                  elevation: 4,
+                  child: ListTile(
+                    leading: cat.image == null
+                        ? const CircleAvatar(child: Icon(Icons.pets))
+                        : CircleAvatar(
+                            backgroundImage: FileImage(File(cat.image!.path)),
+                          ),
+                    title: Text(
+                      cat.name,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    subtitle: Text(
+                      '${cat.village.displayName} | ${cat.birthday.year}-${cat.birthday.month}-${cat.birthday.day}',
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           );
   }
 }
