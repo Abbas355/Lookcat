@@ -320,14 +320,14 @@ class GraphQLService {
     const String query = r'''
       query GetCatUsersByUserHandle($userHandle: String!) {
         catUserByUserHandle(user_handle: $userHandle) {
-          user_handle
           cat_handle
           cat_name
+          cat_id
+          bio
           hometown
           birthday
+          user_handle
           profile_img
-          bio
-          cat_id
         }
       }
     ''';
@@ -346,7 +346,54 @@ class GraphQLService {
       }
 
       final List<dynamic> data = result.data?['catUserByUserHandle'] ?? [];
+      //print('data: $data');
       return data.map((json) => json as Map<String, dynamic>).toList();
+    } catch (e, stack) {
+      print('GraphQL ERROR: $e');
+      print('STACK: $stack');
+      rethrow;
+    }
+  }
+
+  // 단일 고양이 정보 조회
+  Future<Map<String, dynamic>?> getCatUser({required String catHandle}) async {
+    const String query = r'''
+      query GetCatUser($catHandle: String!) {
+        catUser(cat_handle: $catHandle) {
+          cat_handle
+          header_img
+          profile_img
+          cat_name
+          cat_id
+          bio
+          hometown
+          birthday
+          user_handle
+          activity {
+            date
+            value
+          }
+          is_following
+          is_pending_request
+        }
+      }
+    ''';
+
+    final options = QueryOptions(
+      document: gql(query),
+      variables: {'catHandle': catHandle},
+    );
+
+    try {
+      final client = await getClient();
+      final result = await client.query(options);
+
+      if (result.hasException) {
+        throw Exception(result.exception.toString());
+      }
+
+      final data = result.data?['catUser'];
+      return data as Map<String, dynamic>?;
     } catch (e, stack) {
       print('GraphQL ERROR: $e');
       print('STACK: $stack');

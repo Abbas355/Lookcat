@@ -21,7 +21,7 @@ class _MySectionPageState extends State<MySectionPage> {
   bool _isBottomNavVisible = true;
   double _lastScrollOffset = 0.0;
   bool _isScrolling = false;
-  late List<Widget> _pages;
+  List<Widget>? _pages;
   static const String _lastTabKey = 'my_section_last_tab';
   String? _userHandle;
   final GlobalKey<MyCatPageState> _myCatPageKey = GlobalKey<MyCatPageState>();
@@ -57,7 +57,10 @@ class _MySectionPageState extends State<MySectionPage> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final lastTab = prefs.getInt(_lastTabKey);
-      if (lastTab != null && lastTab >= 0 && lastTab < _pages.length) {
+      if (lastTab != null &&
+          lastTab >= 0 &&
+          _pages != null &&
+          lastTab < _pages!.length) {
         setState(() {
           _currentIndex = lastTab;
         });
@@ -160,7 +163,7 @@ class _MySectionPageState extends State<MySectionPage> {
         index: _currentIndex,
         children: [
           MyCatPage(key: _myCatPageKey),
-          ..._pages.sublist(1),
+          ...(_pages?.sublist(1) ?? []),
         ],
       ),
       bottomNavigationBar: _isBottomNavVisible

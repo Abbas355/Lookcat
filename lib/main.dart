@@ -15,6 +15,7 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: 'LookCat',
       debugShowCheckedModeBanner: false,
+
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF6366F1),
@@ -47,11 +48,8 @@ class MainLoginPage extends StatelessWidget {
           child: Column(
             children: [
               // 상단 고양이 캐러셀 영역
-              Expanded(
-                flex: 5,
-                child: const CatCarousel(),
-              ),
-              
+              Expanded(flex: 5, child: const CatCarousel()),
+
               // 텍스트 영역
               Expanded(
                 flex: 3,
@@ -82,7 +80,7 @@ class MainLoginPage extends StatelessWidget {
                   ],
                 ),
               ),
-              
+
               // 버튼 영역
               Expanded(
                 flex: 4,
@@ -110,7 +108,10 @@ class MainLoginPage extends StatelessWidget {
                               decoration: BoxDecoration(
                                 color: const Color(0xFF87E419),
                                 borderRadius: BorderRadius.circular(4),
-                                border: Border.all(color: Colors.black, width: 1),
+                                border: Border.all(
+                                  color: Colors.black,
+                                  width: 1,
+                                ),
                                 boxShadow: [
                                   BoxShadow(
                                     color: Colors.black.withOpacity(0.8),
@@ -237,11 +238,7 @@ class MainLoginPage extends StatelessWidget {
           ),
         ],
       ),
-      child: Icon(
-        icon,
-        color: Colors.black87,
-        size: 24,
-      ),
+      child: Icon(icon, color: Colors.black87, size: 24),
     );
   }
 }

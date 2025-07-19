@@ -3,9 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../services/graphql_service.dart';
+import '../../../services/media_api_service.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'cat_profile_page.dart';
 
 // 고양이 마을 enum
-enum CatVillage {
+enum CatHometown {
   catnipHill,
   tunaAlley,
   tofuStreet,
@@ -14,20 +17,20 @@ enum CatVillage {
   catStreet,
 }
 
-extension CatVillageExtension on CatVillage {
+extension CatHometownExtension on CatHometown {
   String get displayName {
     switch (this) {
-      case CatVillage.catnipHill:
+      case CatHometown.catnipHill:
         return '캣닢언덕 (Catnip Hill)';
-      case CatVillage.tunaAlley:
+      case CatHometown.tunaAlley:
         return '참치정 (Tuna Alley)';
-      case CatVillage.tofuStreet:
+      case CatHometown.tofuStreet:
         return '두부길 (Tofu Street)';
-      case CatVillage.cloudGarden:
+      case CatHometown.cloudGarden:
         return '구름정원 (Cloud Garden)';
-      case CatVillage.catTown:
+      case CatHometown.catTown:
         return '냥냥타운 (Cat Town)';
-      case CatVillage.catStreet:
+      case CatHometown.catStreet:
         return '고양시 (Cat Street)';
     }
   }
@@ -35,65 +38,70 @@ extension CatVillageExtension on CatVillage {
 
 // 고양이 정보 모델
 class Cat {
-  final String name;
-  final CatVillage village;
-  final DateTime birthday;
-  final XFile? image;
   final String? catHandle;
+  final String name;
   final String? catId;
   final String? bio;
+  final CatHometown hometown;
+  final DateTime birthday;
+  final String? userHandle;
+  final XFile? image; // 로컬 이미지 (등록 시 사용)
+  final String? profileImg; // 서버 이미지 URL (표시용)
 
   Cat({
     required this.name,
-    required this.village,
+    required this.hometown,
     required this.birthday,
     this.image,
     this.catHandle,
     this.catId,
     this.bio,
+    this.userHandle,
+    this.profileImg,
   });
 
   // GraphQL 데이터로부터 Cat 객체 생성
   factory Cat.fromGraphQL(Map<String, dynamic> data) {
     return Cat(
-      name: data['cat_name'] ?? '',
-      village: _parseHometown(data['hometown'] ?? ''),
-      birthday: _parseBirthday(data['birthday']),
       catHandle: data['cat_handle'],
+      name: data['cat_name'] ?? '',
       catId: data['cat_id'],
       bio: data['bio'],
+      userHandle: data['user_handle'],
+      hometown: _parseHometown(data['hometown'] ?? ''),
+      birthday: _parseBirthday(data['birthday']),
     );
   }
 
   // hometown 문자열을 CatVillage enum으로 변환
-  static CatVillage _parseHometown(String hometown) {
+  static CatHometown _parseHometown(String hometown) {
     switch (hometown.toLowerCase()) {
       case 'catnip hill':
       case 'catniphill':
       case 'catnipHill':
-        return CatVillage.catnipHill;
+        return CatHometown.catnipHill;
       case 'tuna alley':
       case 'tunaalley':
       case 'tunaAlley':
-        return CatVillage.tunaAlley;
+        return CatHometown.tunaAlley;
       case 'tofu street':
       case 'tofustreet':
       case 'tofuStreet':
-        return CatVillage.tofuStreet;
+        return CatHometown.tofuStreet;
       case 'cloud garden':
       case 'cloudgarden':
       case 'cloudGarden':
-        return CatVillage.cloudGarden;
+        return CatHometown.cloudGarden;
       case 'cat town':
       case 'cattown':
       case 'catTown':
-        return CatVillage.catTown;
+        return CatHometown.catTown;
       case 'cat street':
       case 'catstreet':
       case 'catStreet':
-        return CatVillage.catStreet;
+        return CatHometown.catStreet;
       default:
-        return CatVillage.catnipHill; // 기본값
+        return CatHometown.catnipHill; // 기본값
     }
   }
 
@@ -144,9 +152,46 @@ class MyCatPageState extends State<MyCatPage> {
         userHandle: userHandle,
       );
 
+      // 고양이 목록을 생성하고 프로필 이미지 URL을 변환
+      List<Cat> cats = [];
+      final mediaService = MediaApiService();
+
+      for (var data in catsData) {
+        String? profileImgUrl;
+
+        // profile_img 핸들이 있으면 URL로 변환
+        if (data['profile_img'] != null &&
+            data['profile_img'].toString().isNotEmpty) {
+          try {
+            profileImgUrl = await mediaService.getSignedUrl(
+              data['profile_img'].toString(),
+              "profile",
+              "cat_profile",
+            );
+            print('고양이 ${data['cat_name']} 프로필 이미지 URL: $profileImgUrl');
+          } catch (e) {
+            print('프로필 이미지 URL 변환 오류: $e');
+            profileImgUrl = null;
+          }
+        }
+
+        // Cat 객체 생성 (URL 포함)
+        final cat = Cat(
+          catHandle: data['cat_handle'],
+          name: data['cat_name'] ?? '',
+          catId: data['cat_id'],
+          bio: data['bio'],
+          userHandle: data['user_handle'],
+          hometown: Cat._parseHometown(data['hometown'] ?? ''),
+          birthday: Cat._parseBirthday(data['birthday']),
+          profileImg: profileImgUrl,
+        );
+        cats.add(cat);
+      }
+
       setState(() {
         _cats.clear();
-        _cats.addAll(catsData.map((data) => Cat.fromGraphQL(data)));
+        _cats.addAll(cats);
         _isLoading = false;
       });
     } catch (e) {
@@ -164,7 +209,7 @@ class MyCatPageState extends State<MyCatPage> {
 
   void showAddCatBottomSheet() {
     String? name;
-    CatVillage? village = CatVillage.catnipHill;
+    CatHometown? hometown = CatHometown.catnipHill;
     DateTime? birthday;
     XFile? image;
     final picker = ImagePicker();
@@ -218,13 +263,13 @@ class MyCatPageState extends State<MyCatPage> {
                       onChanged: (value) => name = value,
                     ),
                     const SizedBox(height: 16),
-                    DropdownButtonFormField<CatVillage>(
-                      value: village,
+                    DropdownButtonFormField<CatHometown>(
+                      value: hometown,
                       decoration: const InputDecoration(
                         labelText: '고양이 마을',
                         border: OutlineInputBorder(),
                       ),
-                      items: CatVillage.values
+                      items: CatHometown.values
                           .map(
                             (v) => DropdownMenuItem(
                               value: v,
@@ -232,7 +277,7 @@ class MyCatPageState extends State<MyCatPage> {
                             ),
                           )
                           .toList(),
-                      onChanged: (v) => setState(() => village = v),
+                      onChanged: (v) => setState(() => hometown = v),
                     ),
                     const SizedBox(height: 16),
                     Row(
@@ -302,7 +347,7 @@ class MyCatPageState extends State<MyCatPage> {
                                 if (name != null &&
                                     name!.isNotEmpty &&
                                     birthday != null &&
-                                    village != null) {
+                                    hometown != null) {
                                   setState(() => isLoading = true);
                                   try {
                                     // 현재 로그인 유저 정보에서 handle 가져오기
@@ -316,7 +361,7 @@ class MyCatPageState extends State<MyCatPage> {
                                     await _graphQLService.updateCatProfile(
                                       userHandle: currentUserHandle,
                                       catName: name!,
-                                      hometown: village!.name,
+                                      hometown: hometown!.name,
                                       birthday: birthday!.toIso8601String(),
                                       profileImg:
                                           image?.path, // 실제 업로드 필요시 별도 처리
@@ -374,6 +419,38 @@ class MyCatPageState extends State<MyCatPage> {
     );
   }
 
+  Widget _buildCatAvatar(Cat cat) {
+    // 우선순위: 서버 프로필 이미지 > 로컬 이미지 > 기본 아이콘
+    if (cat.profileImg != null && cat.profileImg!.isNotEmpty) {
+      return CircleAvatar(
+        child: ClipOval(
+          child: CachedNetworkImage(
+            imageUrl: cat.profileImg!,
+            width: 40,
+            height: 40,
+            fit: BoxFit.cover,
+            placeholder: (context, url) => Container(
+              width: 40,
+              height: 40,
+              color: Colors.grey[300],
+              child: const Center(
+                child: CircularProgressIndicator(
+                  color: Color(0xFF87E419),
+                  strokeWidth: 2,
+                ),
+              ),
+            ),
+            errorWidget: (context, url, error) => const Icon(Icons.pets),
+          ),
+        ),
+      );
+    } else if (cat.image != null) {
+      return CircleAvatar(backgroundImage: FileImage(File(cat.image!.path)));
+    } else {
+      return const CircleAvatar(child: Icon(Icons.pets));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return _isLoading
@@ -394,18 +471,34 @@ class MyCatPageState extends State<MyCatPage> {
                   ),
                   elevation: 4,
                   child: ListTile(
-                    leading: cat.image == null
-                        ? const CircleAvatar(child: Icon(Icons.pets))
-                        : CircleAvatar(
-                            backgroundImage: FileImage(File(cat.image!.path)),
-                          ),
+                    leading: _buildCatAvatar(cat),
                     title: Text(
                       cat.name,
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
                     subtitle: Text(
-                      '${cat.village.displayName} | ${cat.birthday.year}-${cat.birthday.month}-${cat.birthday.day}',
+                      '${cat.hometown.displayName} | ${cat.birthday.year}-${cat.birthday.month}-${cat.birthday.day}',
                     ),
+                    onTap: () {
+                      if (cat.catHandle != null && cat.catHandle!.isNotEmpty) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => CatProfilePage(
+                              catHandle: cat.catHandle!,
+                              userHandle: cat.userHandle,
+                            ),
+                          ),
+                        );
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('고양이 프로필을 불러올 수 없습니다.'),
+                            backgroundColor: Colors.red,
+                          ),
+                        );
+                      }
+                    },
                   ),
                 );
               },
