@@ -6,6 +6,7 @@ import 'package:lookcat_flutter/services/graphql_service.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:lookcat_flutter/services/media_api_service.dart';
 import 'cat_profile_edit_page.dart';
+import 'create_cat_post_page.dart';
 
 class CatProfilePage extends StatefulWidget {
   final bool isEmbedded; // 다른 페이지에 임베드될 때 사용
@@ -142,7 +143,20 @@ class _CatProfilePageState extends State<CatProfilePage>
 
     try {
       List<Post> posts = [];
-      // TODO: 고양이 관련 게시물 로드 로직 구현
+
+      if (widget.catHandle != null && widget.catHandle!.isNotEmpty) {
+        // 고양이 핸들로 게시물 로드 (User와 동일한 방식 사용)
+        print('Loading posts for cat: ${widget.catHandle}');
+        posts = await _graphQLService.fetchUserPostsByUserId(
+          userHandle: widget.catHandle!,
+          count: 20,
+        );
+        print('Loaded ${posts.length} posts for cat ${widget.catHandle}');
+      } else {
+        // catHandle이 없는 경우 빈 리스트
+        print('No catHandle provided');
+        posts = [];
+      }
 
       if (mounted) {
         setState(() {
@@ -340,6 +354,23 @@ class _CatProfilePageState extends State<CatProfilePage>
     }
   }
 
+  Future<void> _navigateToCreatePost() async {
+    final result = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => CreateCatPostPage(
+          catHandle: widget.catHandle,
+          catName: _catProfile?['cat_name'] ?? '고양이',
+        ),
+      ),
+    );
+
+    // 게시물이 성공적으로 작성된 경우 새로고침
+    if (result == true) {
+      _loadCatPosts();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final body = NotificationListener<ScrollNotification>(
@@ -497,8 +528,8 @@ class _CatProfilePageState extends State<CatProfilePage>
                     fontFamily: 'Roboto Mono',
                   ),
                   tabs: const [
+                    Tab(text: 'Posts'),
                     Tab(text: 'Photos'),
-                    Tab(text: 'Adventures'),
                     Tab(text: 'Friends'),
                   ],
                 ),
@@ -510,8 +541,8 @@ class _CatProfilePageState extends State<CatProfilePage>
         body: TabBarView(
           controller: _tabController,
           children: [
+            _buildCatPosts(),
             _buildCatPhotos(),
-            _buildEmptyTab('Adventures will be shown here'),
             _buildEmptyTab('Cat friends will be shown here'),
           ],
         ),
@@ -521,7 +552,19 @@ class _CatProfilePageState extends State<CatProfilePage>
     if (widget.isEmbedded) {
       return body;
     } else {
-      return Scaffold(backgroundColor: Colors.white, body: body);
+      return Scaffold(
+        backgroundColor: Colors.white,
+        body: body,
+        floatingActionButton: _isProfileCheckComplete && _isOwnCat
+            ? FloatingActionButton(
+                onPressed: () => _navigateToCreatePost(),
+                backgroundColor: Colors.orange.shade400,
+                child: const Icon(Icons.add, color: Colors.white),
+                tooltip: '게시물 작성',
+              )
+            : null,
+        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+      );
     }
   }
 
@@ -896,7 +939,12 @@ class _CatProfilePageState extends State<CatProfilePage>
       );
     }
 
-    if (_posts.isEmpty) {
+    // 사진이 있는 게시물들만 필터링
+    final postsWithPhotos = _posts
+        .where((post) => post.media != null && post.media!.isNotEmpty)
+        .toList();
+
+    if (postsWithPhotos.isEmpty) {
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -914,6 +962,101 @@ class _CatProfilePageState extends State<CatProfilePage>
             const SizedBox(height: 8),
             Text(
               _isOwnCat ? '첫 번째 사진을 업로드해보세요!' : '이 고양이의 사진이 아직 없습니다',
+              style: TextStyle(
+                color: Colors.grey[500],
+                fontSize: 14,
+                fontFamily: 'Roboto Mono',
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _loadCatPosts,
+      color: const Color(0xFF87E419),
+      child: GridView.builder(
+        padding: const EdgeInsets.all(8),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          crossAxisSpacing: 8,
+          mainAxisSpacing: 8,
+          childAspectRatio: 1.0,
+        ),
+        itemCount: postsWithPhotos.length,
+        itemBuilder: (context, index) {
+          final post = postsWithPhotos[index];
+          final firstMedia = post.media!.first;
+
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.grey[300],
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: firstMedia.url.isNotEmpty
+                  ? CachedNetworkImage(
+                      imageUrl: firstMedia.url,
+                      fit: BoxFit.cover,
+                      placeholder: (context, url) => Container(
+                        color: Colors.grey[300],
+                        child: const Center(
+                          child: CircularProgressIndicator(
+                            color: Color(0xFF87E419),
+                            strokeWidth: 2,
+                          ),
+                        ),
+                      ),
+                      errorWidget: (context, url, error) => Container(
+                        color: Colors.grey[300],
+                        child: const Icon(
+                          Icons.broken_image,
+                          color: Colors.grey,
+                        ),
+                      ),
+                    )
+                  : Container(
+                      color: Colors.grey[300],
+                      child: const Icon(
+                        Icons.image,
+                        color: Colors.grey,
+                        size: 40,
+                      ),
+                    ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildCatPosts() {
+    if (_isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(color: Color(0xFF87E419)),
+      );
+    }
+
+    if (_posts.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.pets, size: 64, color: Colors.grey[400]),
+            const SizedBox(height: 16),
+            Text(
+              '게시물이 없습니다',
+              style: TextStyle(
+                color: Colors.grey[600],
+                fontSize: 16,
+                fontFamily: 'Roboto Mono',
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _isOwnCat ? '첫 번째 게시물을 작성해보세요!' : '이 고양이의 게시물이 아직 없습니다',
               style: TextStyle(
                 color: Colors.grey[500],
                 fontSize: 14,

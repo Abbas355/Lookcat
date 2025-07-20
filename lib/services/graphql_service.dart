@@ -152,6 +152,48 @@ class GraphQLService {
       rethrow;
     }
   }
+
+  Future<List<Post>> fetchCatPostsByCatHandle({
+    required String catHandle,
+    int? count,
+  }) async {
+    const String query = r'''
+    query getCatPosts($catHandle: String!, $count: Int) {
+      getCatPosts(catHandle: $catHandle, count: $count) {
+        hash
+        userHandle
+        content
+        media {
+          hash
+          url
+          type
+          thumbnailUrl
+          duration
+        }
+      }
+    }
+  ''';
+
+    final options = QueryOptions(
+      document: gql(query),
+      variables: {'catHandle': catHandle, if (count != null) 'count': count},
+    );
+
+    try {
+      final client = await getClient();
+      final result = await client.query(options);
+
+      if (result.hasException) {
+        throw Exception(result.exception.toString());
+      }
+      final List<dynamic> data = result.data?['getCatPosts'] ?? [];
+      return data.map((json) => Post.fromJson(json)).toList();
+    } catch (e, stack) {
+      print('GraphQL ERROR: $e');
+      print('STACK: $stack');
+      rethrow;
+    }
+  }
   /*
   // 보안 강화된 현재 사용자 정보 가져오기 (서버에서 토큰 기반으로 검증)
   Future<Map<String, dynamic>?> getCurrentUserInfo() async {
