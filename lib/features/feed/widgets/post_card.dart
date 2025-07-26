@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:intl/intl.dart';
 import '../models/post.dart';
+import '../view/post_detail_page.dart';
 import 'package:lookcat_flutter/features/profile/view/user_profile_page.dart';
 import 'package:lookcat_flutter/services/media_api_service.dart';
 
@@ -121,20 +122,28 @@ class _PostCardState extends State<PostCard> {
               children: [
                 _buildHeader(context, textColor, secondaryTextColor),
                 const SizedBox(height: 4),
-                Text(
-                  widget.post.content,
-                  style: TextStyle(
-                    fontSize: 15,
-                    height: 1.4,
-                    fontFamily: 'Roboto Mono',
-                    color: textColor,
+                GestureDetector(
+                  onTap: () => _navigateToPostDetail(context),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.post.content,
+                        style: TextStyle(
+                          fontSize: 15,
+                          height: 1.4,
+                          fontFamily: 'Roboto Mono',
+                          color: textColor,
+                        ),
+                      ),
+                      if (widget.post.media != null &&
+                          widget.post.media!.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        _buildMediaGrid(),
+                      ],
+                    ],
                   ),
                 ),
-                if (widget.post.media != null &&
-                    widget.post.media!.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  _buildMediaGrid(),
-                ],
                 const SizedBox(height: 12),
                 _buildActionBar(context, secondaryTextColor),
               ],
@@ -165,6 +174,17 @@ class _PostCardState extends State<PostCard> {
           userHandle: widget.post.userHandle, // userHandle 사용
         ),
         settings: const RouteSettings(name: '/profile'),
+      ),
+    );
+  }
+
+  void _navigateToPostDetail(BuildContext context) {
+    // 이미 포스트 상세 페이지에 있는 경우 이동하지 않음
+    if (ModalRoute.of(context)?.settings.name == '/post-detail') return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => PostDetailPage(post: widget.post),
+        settings: const RouteSettings(name: '/post-detail'),
       ),
     );
   }
