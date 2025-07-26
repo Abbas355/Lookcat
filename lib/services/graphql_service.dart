@@ -26,6 +26,7 @@ class GraphQLService {
   Future<Map<String, dynamic>?> createPost({
     required String content,
     List<String>? media,
+    String? parentID, // 댓글인 경우 부모 포스트 ID
   }) async {
     print('GraphQL mutation: ');
 
@@ -38,17 +39,35 @@ class GraphQLService {
     const String mutation = r'''
         mutation addPost($input: PostInput!) {
         addPost(input: $input) {
-          hash
+          postID
+          parentID
+          userHandle
+          type
           content
+          media {
+            hash
+            url
+            type
+            thumbnailUrl
+            duration
+          }
         }
       }
     ''';
 
+    final Map<String, dynamic> inputData = {
+      'content': content,
+      'mediaHash': graphqlMedia,
+    };
+
+    // 댓글인 경우 parentID 추가
+    if (parentID != null) {
+      inputData['parentID'] = parentID;
+    }
+
     final options = MutationOptions(
       document: gql(mutation),
-      variables: {
-        'input': {'content': content, 'mediaHash': graphqlMedia},
-      },
+      variables: {'input': inputData},
     );
 
     try {
@@ -76,7 +95,8 @@ class GraphQLService {
     const String query = r'''
     query getPosts($count: Int) {
       getPost(count: $count) {
-        hash
+        postID
+        parentID
         userHandle
         content
         media {
@@ -103,6 +123,7 @@ class GraphQLService {
         throw Exception(result.exception.toString());
       }
       final List<dynamic> data = result.data?['getPost'] ?? [];
+
       return data.map((json) => Post.fromJson(json)).toList();
     } catch (e, stack) {
       print('GraphQL ERROR: $e');
@@ -190,6 +211,55 @@ class GraphQLService {
       return data.map((json) => Post.fromJson(json)).toList();
     } catch (e, stack) {
       print('GraphQL ERROR: $e');
+      print('STACK: $stack');
+      rethrow;
+    }
+  }
+
+  // 댓글 조회 메서드 추가
+  Future<List<Post>> fetchComments({
+    required String parentID,
+    int? count,
+  }) async {
+    const String query = r'''
+    query getComments($parentID: String!, $count: Int) {
+      getComments(parentID: $parentID, count: $count) {
+        postID
+        parentID
+        userHandle
+        type
+        content
+        media {
+          hash
+          url
+          type
+          thumbnailUrl
+          duration
+        }
+      }
+    }
+  ''';
+
+    final options = QueryOptions(
+      document: gql(query),
+      variables: {'parentID': parentID, if (count != null) 'count': count},
+    );
+
+    try {
+      final client = await getClient();
+      final result = await client.query(options);
+
+      if (result.hasException) {
+        print('GraphQL ERROR in fetchComments: ${result.exception}');
+        throw Exception(result.exception.toString());
+      }
+
+      final List<dynamic> data = result.data?['getComments'] ?? [];
+      print('Fetched ${data.length} comments for parentID: $parentID');
+
+      return data.map((json) => Post.fromJson(json)).toList();
+    } catch (e, stack) {
+      print('GraphQL ERROR in fetchComments: $e');
       print('STACK: $stack');
       rethrow;
     }

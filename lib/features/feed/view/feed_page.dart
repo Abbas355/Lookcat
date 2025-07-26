@@ -29,7 +29,6 @@ class _FeedPageState extends State<FeedPage> {
     print('Loading posts...');
     try {
       final posts = await GraphQLService().fetchPosts(count: 10);
-      print('posts!!!!!!!!: ${posts[0].userHandle}');
       setState(() {
         _posts
           ..clear()
@@ -99,7 +98,9 @@ class _FeedPageState extends State<FeedPage> {
                     post: _posts[index],
                     onLike: (postId) {
                       setState(() {
-                        final post = _posts.firstWhere((p) => p.id == postId);
+                        final post = _posts.firstWhere(
+                          (p) => p.postID == postId,
+                        );
                         post.isLiked = !post.isLiked;
                         post.likes += post.isLiked ? 1 : -1;
                       });

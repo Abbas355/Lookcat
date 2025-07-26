@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../models/post.dart';
 import '../widgets/post_card.dart';
+import 'package:lookcat_flutter/services/graphql_service.dart';
 
 class PostDetailPage extends StatefulWidget {
   final Post post;
@@ -16,6 +17,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
   final TextEditingController _replyController = TextEditingController();
   final FocusNode _replyFocusNode = FocusNode();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  final GraphQLService _graphqlService = GraphQLService();
 
   List<Post> _replies = [];
   bool _isLoadingReplies = false;
@@ -40,99 +42,19 @@ class _PostDetailPageState extends State<PostDetailPage> {
     });
 
     try {
-      // TODO: 실제 API 호출로 댓글 로드
-      // widget.post.id에 대한 댓글들을 가져옴 (parentId == widget.post.id)
-      await Future.delayed(const Duration(milliseconds: 500));
+      print('Loading comments for postID: ${widget.post.postID}');
 
-      final dummyReplies = [
-        Post(
-          id: 'reply1_${widget.post.id}',
-          parentId: widget.post.id, // 부모 포스트 ID
-          username: 'SFWDDil',
-          userHandle: '@SFWDDil',
-          userAvatar:
-              'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=200&q=80',
-          content:
-              '왜니다 앉으로도 어어부들의 업청을 자로든 줄튼전이든 지는 먹이 없솜 성자이 없거든요. 지쿠 액가 가겨쳐 칼로 썽는데 도 썻시 핫보가 아닌니다. 진얘얘요.\n\n그럴 이먼.',
-          likes: 2,
-          comments: 1,
-          shares: 0,
-          views: 139,
-          timestamp: DateTime.now().subtract(const Duration(hours: 2)),
-          isLiked: false,
-          replyKeyList: [],
-        ),
-        Post(
-          id: 'reply2_${widget.post.id}',
-          parentId: 'reply1_${widget.post.id}',
-          username: 'mon star',
-          userHandle: '@monstar2003',
-          userAvatar:
-              'https://images.unsplash.com/photo-1494790108755-2616b612b47c?w=200&q=80',
-          content: '예로부터 맞쏘이 옷먾 정이 맞았다. 좋았냐누들 좋리는 남차가 있는 집은 양할 수 없어...',
-          likes: 8,
-          comments: 3,
-          shares: 0,
-          views: 5500,
-          timestamp: DateTime.now().subtract(const Duration(minutes: 35)),
-          isLiked: false,
-          replyKeyList: [],
-        ),
-        Post(
-          id: 'reply3_${widget.post.id}',
-          parentId: widget.post.id,
-          username: '강시가딘 ㅂㅊ',
-          userHandle: '@Hwang83758732',
-          userAvatar:
-              'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&q=80',
-          content:
-              '기 넘이 행뵉을 바로는 놓늠애낸 냑억금이 훨 컬저닌 처편얇신니.\n넙들치 짯니즌는 엏년띤 크그 럭가가 가니댓같읍 징곡를 님리괸 누읍른깨 싀응 늄들있 깨쉬러컸듯미 치낄 홅볃이 잉쯩하싸낸,\n이져니 곦리들은 크팅향가진 힐이 폽혹조얻가',
-          likes: 19,
-          comments: 1,
-          shares: 0,
-          views: 2100,
-          timestamp: DateTime.now().subtract(const Duration(hours: 1)),
-          isLiked: false,
-          replyKeyList: [],
-        ),
-        Post(
-          id: 'reply4_${widget.post.id}',
-          parentId: widget.post.id,
-          username: '아정된 개드덱',
-          userHandle: '@jefferson0079',
-          userAvatar:
-              'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&q=80',
-          content:
-              '넛이 좊 ㅅㄴ5가 보고 자가는 저쩝게 못 살아 봐앙이 튀불리는ㅅ 가기들이 없넷부긂중요. 아 포우민 보치며, 게씨들 된업음슴 태그 돕리!\n\n하로고 니씨 지밀야이잣? 시겝응...',
-          likes: 24,
-          comments: 0,
-          shares: 0,
-          views: 1900,
-          timestamp: DateTime.now().subtract(const Duration(minutes: 10)),
-          isLiked: false,
-          replyKeyList: [],
-        ),
-        Post(
-          id: 'reply5_${widget.post.id}',
-          parentId: widget.post.id,
-          username: '캉ㅇㅏ1긷딘ㅇㅂㅊ',
-          userHandle: '@jaeesung39300',
-          userAvatar:
-              'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&q=80',
-          content: '와............',
-          likes: 0,
-          comments: 0,
-          shares: 0,
-          views: 190,
-          timestamp: DateTime.now().subtract(const Duration(minutes: 1)),
-          isLiked: false,
-          replyKeyList: [],
-        ),
-      ];
+      // GraphQL로 실제 댓글 데이터 가져오기
+      final replies = await _graphqlService.fetchComments(
+        parentID: widget.post.postID,
+        count: 50, // 최대 50개의 댓글
+      );
+
+      print('Loaded ${replies.length} replies');
 
       if (mounted) {
         setState(() {
-          _replies = dummyReplies;
+          _replies = replies;
           _isLoadingReplies = false;
         });
       }
@@ -143,6 +65,17 @@ class _PostDetailPageState extends State<PostDetailPage> {
         });
       }
       print('댓글 로드 실패: $e');
+
+      // 에러 발생 시 사용자에게 알림
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('댓글을 불러오는데 실패했습니다: $e'),
+            backgroundColor: Colors.red,
+            action: SnackBarAction(label: '다시 시도', onPressed: _loadReplies),
+          ),
+        );
+      }
     }
   }
 
@@ -346,33 +279,37 @@ class _PostDetailPageState extends State<PostDetailPage> {
     });
 
     try {
-      // TODO: 실제 API 호출로 댓글 전송
-      await Future.delayed(const Duration(milliseconds: 500));
+      print('Submitting reply to postID: ${widget.post.postID}');
 
-      final newReply = Post(
-        id: 'new_reply_${DateTime.now().millisecondsSinceEpoch}',
-        parentId: widget.post.id, // 부모 포스트 ID
-        username: '내 이름', // 실제로는 현재 사용자 정보
-        userHandle: '@my_handle',
-        userAvatar:
-            'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
+      // GraphQL로 실제 댓글 생성
+      final result = await _graphqlService.createPost(
         content: _replyController.text.trim(),
-        likes: 0,
-        comments: 0,
-        shares: 0,
-        views: 0,
-        timestamp: DateTime.now(),
-        isLiked: false,
-        replyKeyList: [],
+        parentID: widget.post.postID, // 부모 포스트 ID 설정
       );
 
-      if (mounted) {
-        setState(() {
-          _replies.insert(0, newReply);
-          _replyController.clear();
-          _isSubmittingReply = false;
-        });
-        Navigator.pop(context); // 바텀시트 닫기
+      if (result != null) {
+        print('Reply created successfully: ${result['postID']}');
+
+        // 댓글 목록 새로고침
+        await _loadReplies();
+
+        if (mounted) {
+          setState(() {
+            _replyController.clear();
+            _isSubmittingReply = false;
+          });
+          Navigator.pop(context); // 바텀시트 닫기
+
+          // 성공 메시지
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('댓글이 작성되었습니다.'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      } else {
+        throw Exception('댓글 작성에 실패했습니다.');
       }
     } catch (e) {
       if (mounted) {
@@ -384,9 +321,10 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('댓글 전송에 실패했습니다. 다시 시도해주세요.'),
+          SnackBar(
+            content: Text('댓글 전송에 실패했습니다: $e'),
             backgroundColor: Colors.red,
+            action: SnackBarAction(label: '다시 시도', onPressed: _submitReply),
           ),
         );
       }
@@ -438,7 +376,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
   void _handleReplyLike(String replyId) {
     setState(() {
-      final replyIndex = _replies.indexWhere((r) => r.id == replyId);
+      final replyIndex = _replies.indexWhere((r) => r.postID == replyId);
       if (replyIndex != -1) {
         final reply = _replies[replyIndex];
         reply.isLiked = !reply.isLiked;
@@ -449,7 +387,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
   void _handleReplyComment(String replyId) {
     // TODO: 답글에 답글 처리 (답글의 답글)
-    final reply = _replies.firstWhere((r) => r.id == replyId);
+    final reply = _replies.firstWhere((r) => r.postID == replyId);
     Navigator.of(context).push(
       MaterialPageRoute(builder: (context) => PostDetailPage(post: reply)),
     );
@@ -477,7 +415,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
           SliverAppBar(
             pinned: true,
             title: const Text(
-              '트윗',
+              '게시글',
               style: TextStyle(
                 color: Colors.black,
                 fontWeight: FontWeight.bold,
