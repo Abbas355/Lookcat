@@ -13,7 +13,9 @@ class PostCard extends StatefulWidget {
   final Function(String) onRetweet;
   final Function(String) onShare;
   final Color? backgroundColor;
-  final VoidCallback? onProfileTap; // 프로필 클릭 콜백 추가
+  final VoidCallback? onProfileTap;
+  final PostType type; // flutter_twitter_clone의 TweetType과 유사
+  final Widget? trailing; // 추가 액션 버튼 (예: 삭제, 신고 등)
 
   const PostCard({
     super.key,
@@ -23,7 +25,9 @@ class PostCard extends StatefulWidget {
     required this.onRetweet,
     required this.onShare,
     this.backgroundColor,
-    this.onProfileTap, // 프로필 클릭 콜백 추가
+    this.onProfileTap,
+    this.type = PostType.post, // 기본값은 일반 포스트
+    this.trailing,
   });
 
   @override
@@ -47,7 +51,6 @@ class _PostCardState extends State<PostCard> {
         _mediaUrl == null) {
       final firstMedia = widget.post.media!.first;
 
-      // URL이 이미 있는 경우 사용
       if (firstMedia.url.isNotEmpty) {
         setState(() {
           _mediaUrl = firstMedia.url;
@@ -60,7 +63,6 @@ class _PostCardState extends State<PostCard> {
       });
 
       try {
-        // 첫 번째 미디어의 URL을 가져옴
         final url = firstMedia.url;
         if (mounted) {
           setState(() {
@@ -79,113 +81,182 @@ class _PostCardState extends State<PostCard> {
     }
   }
 
+  void _onTapPost(BuildContext context) {
+    // flutter_twitter_clone의 onTapTweet과 유사한 로직
+    if (widget.type == PostType.detail) {
+      print('상세 페이지에서는 클릭 불가1');
+      return; // 상세 페이지에서는 클릭 불가
+    }
+    print('상세 페이지에서는 클릭 불가2');
+    _navigateToPostDetail(context);
+  }
+
+  void _navigateToPostDetail(BuildContext context) {
+    if (ModalRoute.of(context)?.settings.name == '/post-detail') {
+      print(ModalRoute.of(context)?.settings.name);
+      // return;
+    }
+    print('상세 페이지에서는 클릭 불가4');
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => PostDetailPage(post: widget.post),
+        settings: const RouteSettings(name: '/post-detail'),
+      ),
+    );
+  }
+
+  void _handleProfileTap(BuildContext context) {
+    if (widget.onProfileTap != null) {
+      widget.onProfileTap!();
+      return;
+    }
+    _navigateToProfile(context);
+  }
+
+  void _navigateToProfile(BuildContext context) {
+    if (ModalRoute.of(context)?.settings.name == '/profile') return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) =>
+            UserProfilePage(userHandle: widget.post.userHandle),
+        settings: const RouteSettings(name: '/profile'),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark =
         (widget.backgroundColor ?? Colors.white).computeLuminance() < 0.5;
     final textColor = isDark ? Colors.white : Colors.black;
     final secondaryTextColor = isDark ? Colors.grey[400] : Colors.grey[600];
-    print('post.media: ${widget.post.media?.length ?? 0} files');
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: widget.backgroundColor ?? Colors.white,
-        border: Border(
-          bottom: BorderSide(
-            color: isDark ? Colors.grey[800]! : Colors.grey[200]!,
-            width: 0.8,
-          ),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          GestureDetector(
-            onTap: () => _handleProfileTap(context),
-            child: CircleAvatar(
-              radius: 22,
-              backgroundImage: widget.post.userAvatar.isNotEmpty
-                  ? CachedNetworkImageProvider(widget.post.userAvatar)
-                  : null,
-              backgroundColor: widget.post.userAvatar.isEmpty
-                  ? Colors.grey[300]
-                  : null,
-              child: widget.post.userAvatar.isEmpty
-                  ? Icon(Icons.person, color: Colors.grey[600])
-                  : null,
+
+    return Stack(
+      alignment: Alignment.topLeft,
+      children: [
+        // 댓글인 경우 왼쪽 연결선 (flutter_twitter_clone의 ParentTweet 스타일)
+        widget.type == PostType.parent
+            ? Positioned.fill(
+                child: Container(
+                  margin: const EdgeInsets.only(left: 15, top: 75),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      left: BorderSide(width: 2.0, color: Colors.grey.shade400),
+                    ),
+                  ),
+                ),
+              )
+            : const SizedBox.shrink(),
+
+        // 메인 카드 내용
+        InkWell(
+          onTap: () => _onTapPost(context),
+          child: Container(
+            padding: EdgeInsets.only(
+              left: widget.post.isReply && widget.type == PostType.reply
+                  ? 15
+                  : 16,
+              right: 16,
+              top: widget.type == PostType.post || widget.type == PostType.reply
+                  ? 12
+                  : 8,
+              bottom: 12,
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
+            decoration: BoxDecoration(
+              color: widget.backgroundColor ?? Colors.white,
+              border: Border(
+                bottom: BorderSide(
+                  color: isDark ? Colors.grey[800]! : Colors.grey[200]!,
+                  width: widget.type == PostType.detail ? 0 : 0.8,
+                ),
+              ),
+            ),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildHeader(context, textColor, secondaryTextColor),
-                const SizedBox(height: 4),
+                // 댓글인 경우 연결선
+                if (widget.post.isReply && widget.type == PostType.reply) ...[
+                  Container(
+                    width: 2,
+                    height: 20,
+                    margin: const EdgeInsets.only(right: 8, top: 22),
+                  ),
+                ],
+
+                // 프로필 아바타
                 GestureDetector(
-                  onTap: () => _navigateToPostDetail(context),
+                  onTap: () => _handleProfileTap(context),
+                  child: CircleAvatar(
+                    radius: widget.type == PostType.reply ? 18 : 22,
+                    backgroundImage: widget.post.userAvatar.isNotEmpty
+                        ? CachedNetworkImageProvider(widget.post.userAvatar)
+                        : null,
+                    backgroundColor: widget.post.userAvatar.isEmpty
+                        ? Colors.grey[300]
+                        : null,
+                    child: widget.post.userAvatar.isEmpty
+                        ? Icon(
+                            Icons.person,
+                            color: Colors.grey[600],
+                            size: widget.type == PostType.reply ? 18 : 22,
+                          )
+                        : null,
+                  ),
+                ),
+                const SizedBox(width: 12),
+
+                // 포스트 내용
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        widget.post.content,
-                        style: TextStyle(
-                          fontSize: 15,
-                          height: 1.4,
-                          fontFamily: 'Roboto Mono',
-                          color: textColor,
+                      _buildHeader(context, textColor, secondaryTextColor),
+                      const SizedBox(height: 4),
+
+                      // 클릭 가능한 콘텐츠 영역
+                      GestureDetector(
+                        onTap: widget.type == PostType.detail
+                            ? null
+                            : () => _onTapPost(context),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.post.content,
+                              style: TextStyle(
+                                fontSize: widget.type == PostType.reply
+                                    ? 14
+                                    : 15,
+                                height: 1.4,
+                                fontFamily: 'Roboto Mono',
+                                color: textColor,
+                              ),
+                            ),
+                            if (widget.post.media != null &&
+                                widget.post.media!.isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              _buildMediaGrid(),
+                            ],
+                          ],
                         ),
                       ),
-                      if (widget.post.media != null &&
-                          widget.post.media!.isNotEmpty) ...[
-                        const SizedBox(height: 12),
-                        _buildMediaGrid(),
-                      ],
+
+                      const SizedBox(height: 12),
+                      _buildActionBar(context, secondaryTextColor),
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
-                _buildActionBar(context, secondaryTextColor),
+
+                // 추가 액션 버튼 (trailing)
+                if (widget.trailing != null) ...[
+                  const SizedBox(width: 8),
+                  widget.trailing!,
+                ],
               ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  void _handleProfileTap(BuildContext context) {
-    // 콜백이 제공된 경우 콜백 실행 (내 프로필 페이지에서 새로고침)
-    if (widget.onProfileTap != null) {
-      widget.onProfileTap!();
-      return;
-    }
-
-    // 기본 동작: 다른 사용자 프로필로 네비게이션
-    _navigateToProfile(context);
-  }
-
-  void _navigateToProfile(BuildContext context) {
-    // To avoid navigating to the same page again.
-    if (ModalRoute.of(context)?.settings.name == '/profile') return;
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => UserProfilePage(
-          userHandle: widget.post.userHandle, // userHandle 사용
         ),
-        settings: const RouteSettings(name: '/profile'),
-      ),
-    );
-  }
-
-  void _navigateToPostDetail(BuildContext context) {
-    // 이미 포스트 상세 페이지에 있는 경우 이동하지 않음
-    if (ModalRoute.of(context)?.settings.name == '/post-detail') return;
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => PostDetailPage(post: widget.post),
-        settings: const RouteSettings(name: '/post-detail'),
-      ),
+      ],
     );
   }
 
@@ -208,7 +279,7 @@ class _PostCardState extends State<PostCard> {
                     text: widget.post.username,
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 15,
+                      fontSize: widget.type == PostType.reply ? 14 : 15,
                       color: textColor,
                       fontFamily: 'Roboto Mono',
                     ),
@@ -216,7 +287,7 @@ class _PostCardState extends State<PostCard> {
                   TextSpan(
                     text: ' ${widget.post.userHandle}',
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: widget.type == PostType.reply ? 14 : 15,
                       color: secondaryTextColor,
                       fontFamily: 'Roboto Mono',
                     ),
@@ -224,7 +295,7 @@ class _PostCardState extends State<PostCard> {
                   TextSpan(
                     text: ' · ${widget.post.timeAgo}',
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: widget.type == PostType.reply ? 14 : 15,
                       color: secondaryTextColor,
                       fontFamily: 'Roboto Mono',
                     ),
@@ -234,7 +305,11 @@ class _PostCardState extends State<PostCard> {
             ),
           ),
           const SizedBox(width: 8),
-          Icon(Icons.more_horiz, color: secondaryTextColor),
+          Icon(
+            Icons.more_horiz,
+            color: secondaryTextColor,
+            size: widget.type == PostType.reply ? 16 : 18,
+          ),
         ],
       ),
     );
@@ -319,11 +394,6 @@ class _PostCardState extends State<PostCard> {
 
     if (mediaList.isEmpty) return const SizedBox.shrink();
 
-    // 디버깅: 미디어 정보 출력
-    for (int i = 0; i < mediaList.length; i++) {
-      print('Media $i: URL=${mediaList[i].url}, Type=${mediaList[i].type}');
-    }
-
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -331,9 +401,11 @@ class _PostCardState extends State<PostCard> {
         crossAxisCount: mediaList.length == 1 ? 1 : 2,
         crossAxisSpacing: 4,
         mainAxisSpacing: 4,
-        childAspectRatio: 1,
+        childAspectRatio: widget.type == PostType.reply ? 1.5 : 1,
       ),
-      itemCount: mediaList.length,
+      itemCount: widget.type == PostType.reply && mediaList.length > 2
+          ? 2
+          : mediaList.length,
       itemBuilder: (context, index) {
         final media = mediaList[index];
 
@@ -341,7 +413,6 @@ class _PostCardState extends State<PostCard> {
           borderRadius: BorderRadius.circular(8),
           child: Stack(
             children: [
-              // 이미지 또는 영상 썸네일
               if (media.type == MediaType.image)
                 media.url.isNotEmpty
                     ? CachedNetworkImage(
@@ -363,11 +434,11 @@ class _PostCardState extends State<PostCard> {
                           );
                           return Container(
                             color: Colors.grey[200],
-                            child: const Center(
+                            child: Center(
                               child: Icon(
                                 Icons.error_outline,
                                 color: Colors.grey,
-                                size: 32,
+                                size: widget.type == PostType.reply ? 24 : 32,
                               ),
                             ),
                           );
@@ -377,16 +448,15 @@ class _PostCardState extends State<PostCard> {
                         width: double.infinity,
                         height: double.infinity,
                         color: Colors.grey[200],
-                        child: const Center(
+                        child: Center(
                           child: Icon(
                             Icons.error_outline,
                             color: Colors.grey,
-                            size: 32,
+                            size: widget.type == PostType.reply ? 24 : 32,
                           ),
                         ),
                       )
               else
-                // 영상 썸네일
                 Container(
                   width: double.infinity,
                   height: double.infinity,
@@ -406,39 +476,39 @@ class _PostCardState extends State<PostCard> {
                             );
                             return Container(
                               color: Colors.grey[200],
-                              child: const Center(
+                              child: Center(
                                 child: Icon(
                                   Icons.error_outline,
                                   color: Colors.grey,
-                                  size: 32,
+                                  size: widget.type == PostType.reply ? 24 : 32,
                                 ),
                               ),
                             );
                           },
                         ),
-                      // 재생 버튼
                       Center(
                         child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
+                          padding: EdgeInsets.all(
+                            widget.type == PostType.reply ? 6 : 8,
+                          ),
+                          decoration: const BoxDecoration(
                             color: Colors.black54,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.play_arrow,
                             color: Colors.white,
-                            size: 24,
+                            size: widget.type == PostType.reply ? 20 : 24,
                           ),
                         ),
                       ),
-                      // 영상 길이
                       if (media.duration != null)
                         Positioned(
-                          bottom: 8,
-                          right: 8,
+                          bottom: widget.type == PostType.reply ? 4 : 8,
+                          right: widget.type == PostType.reply ? 4 : 8,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: widget.type == PostType.reply ? 4 : 6,
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
@@ -447,9 +517,11 @@ class _PostCardState extends State<PostCard> {
                             ),
                             child: Text(
                               _formatDuration(media.duration!),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 color: Colors.white,
-                                fontSize: 10,
+                                fontSize: widget.type == PostType.reply
+                                    ? 9
+                                    : 10,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -472,6 +544,9 @@ class _PostCardState extends State<PostCard> {
   }
 
   Widget _buildActionBar(BuildContext context, Color? secondaryTextColor) {
+    final iconSize = widget.type == PostType.reply ? 16.0 : 18.0;
+    final fontSize = widget.type == PostType.reply ? 12.0 : 13.0;
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -481,6 +556,8 @@ class _PostCardState extends State<PostCard> {
           label: _formatCount(widget.post.comments),
           onTap: () => widget.onComment(widget.post.id),
           color: secondaryTextColor,
+          iconSize: iconSize,
+          fontSize: fontSize,
         ),
         _buildActionButton(
           context: context,
@@ -488,6 +565,8 @@ class _PostCardState extends State<PostCard> {
           label: _formatCount(widget.post.shares),
           onTap: () => widget.onRetweet(widget.post.id),
           color: secondaryTextColor,
+          iconSize: iconSize,
+          fontSize: fontSize,
         ),
         _buildActionButton(
           context: context,
@@ -495,6 +574,8 @@ class _PostCardState extends State<PostCard> {
           label: _formatCount(widget.post.likes),
           color: widget.post.isLiked ? Colors.pink : secondaryTextColor,
           onTap: () => widget.onLike(widget.post.id),
+          iconSize: iconSize,
+          fontSize: fontSize,
         ),
         _buildActionButton(
           context: context,
@@ -502,12 +583,16 @@ class _PostCardState extends State<PostCard> {
           label: _formatCount(widget.post.views),
           onTap: () {},
           color: secondaryTextColor,
+          iconSize: iconSize,
+          fontSize: fontSize,
         ),
         _buildActionButton(
           context: context,
           icon: Icons.ios_share_outlined,
           onTap: () => widget.onShare(widget.post.id),
           color: secondaryTextColor,
+          iconSize: iconSize,
+          fontSize: fontSize,
         ),
       ],
     );
@@ -525,20 +610,22 @@ class _PostCardState extends State<PostCard> {
     String? label,
     Color? color,
     required VoidCallback onTap,
+    double iconSize = 18.0,
+    double fontSize = 13.0,
   }) {
     final effectiveColor = color ?? Colors.grey[600];
     return GestureDetector(
       onTap: onTap,
       child: Row(
         children: [
-          Icon(icon, color: effectiveColor, size: 18),
+          Icon(icon, color: effectiveColor, size: iconSize),
           if (label != null && label.isNotEmpty) ...[
             const SizedBox(width: 6),
             Text(
               label,
               style: TextStyle(
                 color: effectiveColor,
-                fontSize: 13,
+                fontSize: fontSize,
                 fontFamily: 'Roboto Mono',
               ),
             ),
