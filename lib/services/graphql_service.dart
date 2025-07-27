@@ -138,6 +138,49 @@ class GraphQLService {
     }
   }
 
+  Future<Post?> fetchPost({required String postID}) async {
+    const String query = r'''
+    query getPostById($postID: String!) {
+      getPostById(postID: $postID) {
+        postID
+        parentID
+        userHandle
+        content
+        media {
+          hash
+          url
+          type
+          thumbnailUrl
+          duration
+        }
+      }
+    }
+  ''';
+
+    final options = QueryOptions(
+      document: gql(query),
+      variables: {'postID': postID},
+    );
+
+    try {
+      final client = await getClient();
+      final result = await client.query(options);
+
+      if (result.hasException) {
+        throw Exception(result.exception.toString());
+      }
+
+      final data = result.data?['getPostById'];
+      if (data == null) return null;
+
+      return Post.fromJson(data);
+    } catch (e, stack) {
+      print('GraphQL ERROR: $e');
+      print('STACK: $stack');
+      rethrow;
+    }
+  }
+
   Future<List<Post>> fetchUserPostsByUserId({
     required String userHandle,
     int? count,

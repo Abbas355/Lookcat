@@ -18,14 +18,54 @@ class _PostDetailPageState extends State<PostDetailPage> {
   final FocusNode _replyFocusNode = FocusNode();
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final GraphQLService _graphqlService = GraphQLService();
+  final ScrollController _scrollController = ScrollController();
 
   List<Post> _replies = [];
   bool _isLoadingReplies = false;
   bool _isSubmittingReply = false;
 
+  late Post _mainPost; // 실제 메인 포스트 (클릭한 포스트)
+  Post? _parentPost; // 부모 포스트 (상위에 표시할 포스트)
+  bool _isLoadingParentPost = false;
+
   @override
   void initState() {
     super.initState();
+    _initializeMainPost();
+  }
+
+  Future<void> _initializeMainPost() async {
+    // 클릭한 포스트를 메인으로 설정
+    _mainPost = widget.post;
+
+    // 댓글인 경우 부모 포스트를 로드
+    if (widget.post.isReply && widget.post.parentID != null) {
+      setState(() {
+        _isLoadingParentPost = true;
+      });
+
+      try {
+        // parentID로 원본 포스트 로드
+        final parentPost = await _graphqlService.fetchPost(
+          postID: widget.post.parentID!,
+        );
+        if (parentPost != null && mounted) {
+          setState(() {
+            _parentPost = parentPost;
+            _isLoadingParentPost = false;
+          });
+        }
+      } catch (e) {
+        print('부모 포스트 로드 실패: $e');
+        if (mounted) {
+          setState(() {
+            _isLoadingParentPost = false;
+          });
+        }
+      }
+    }
+
+    // 메인 포스트의 댓글들 로드
     _loadReplies();
   }
 
@@ -33,6 +73,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
   void dispose() {
     _replyController.dispose();
     _replyFocusNode.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -42,11 +83,11 @@ class _PostDetailPageState extends State<PostDetailPage> {
     });
 
     try {
-      print('Loading comments for postID: ${widget.post.postID}');
+      print('Loading comments for postID: ${_mainPost.postID}');
 
       // GraphQL로 실제 댓글 데이터 가져오기
       final replies = await _graphqlService.fetchComments(
-        parentID: widget.post.postID,
+        parentID: _mainPost.postID,
         count: 50, // 최대 50개의 댓글
       );
 
@@ -177,8 +218,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
                 children: [
                   CircleAvatar(
                     radius: 20,
-                    backgroundImage: widget.post.userAvatar.isNotEmpty
-                        ? CachedNetworkImageProvider(widget.post.userAvatar)
+                    backgroundImage: _mainPost.userAvatar.isNotEmpty
+                        ? CachedNetworkImageProvider(_mainPost.userAvatar)
                         : null,
                     backgroundColor: Colors.grey[300],
                   ),
@@ -192,7 +233,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                             style: const TextStyle(color: Colors.black),
                             children: [
                               TextSpan(
-                                text: widget.post.username,
+                                text: _mainPost.username,
                                 style: const TextStyle(
                                   fontWeight: FontWeight.bold,
                                   fontFamily: 'Roboto Mono',
@@ -200,7 +241,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                               ),
                               TextSpan(
                                 text:
-                                    ' ${widget.post.userHandle} · ${widget.post.timeAgo}',
+                                    ' ${_mainPost.userHandle} · ${_mainPost.timeAgo}',
                                 style: TextStyle(
                                   color: Colors.grey[600],
                                   fontFamily: 'Roboto Mono',
@@ -211,7 +252,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          widget.post.content,
+                          _mainPost.content,
                           style: const TextStyle(
                             fontSize: 15,
                             height: 1.4,
@@ -251,7 +292,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                           fontFamily: 'Roboto Mono',
                         ),
                         decoration: InputDecoration(
-                          hintText: '${widget.post.username}님에게 답글',
+                          hintText: '${_mainPost.username}님에게 답글',
                           hintStyle: TextStyle(
                             color: Colors.grey[500],
                             fontFamily: 'Roboto Mono',
@@ -279,12 +320,12 @@ class _PostDetailPageState extends State<PostDetailPage> {
     });
 
     try {
-      print('Submitting reply to postID: ${widget.post.postID}');
+      print('Submitting reply to postID: ${_mainPost.postID}');
 
       // GraphQL로 실제 댓글 생성
       final result = await _graphqlService.createPost(
         content: _replyController.text.trim(),
-        parentID: widget.post.postID, // 부모 포스트 ID 설정
+        parentID: _mainPost.postID, // 부모 포스트 ID 설정
         userType: "user",
       );
 
@@ -333,20 +374,23 @@ class _PostDetailPageState extends State<PostDetailPage> {
   }
 
   Widget _replyCard(Post reply) {
-    return PostCard(
-      post: reply,
-      type: PostType.reply,
-      onLike: _handleReplyLike,
-      onComment: _handleReplyComment,
-      onRetweet: _handleReplyRetweet,
-      onShare: _handleReplyShare,
-      backgroundColor: Colors.white,
+    return Container(
+      key: ValueKey(reply.postID), // 각 댓글에 고유한 ValueKey 할당
+      child: PostCard(
+        post: reply,
+        type: PostType.reply,
+        onLike: _handleReplyLike,
+        onComment: _handleReplyComment,
+        onRetweet: _handleReplyRetweet,
+        onShare: _handleReplyShare,
+        backgroundColor: Colors.white,
+      ),
     );
   }
 
   Widget _mainPostCard() {
     return PostCard(
-      post: widget.post,
+      post: _mainPost,
       type: PostType.detail,
       onLike: _handlePostLike,
       onComment: _handlePostComment,
@@ -354,6 +398,50 @@ class _PostDetailPageState extends State<PostDetailPage> {
       onShare: _handlePostShare,
       backgroundColor: Colors.white,
     );
+  }
+
+  Widget _parentPostCard() {
+    if (_parentPost == null) return const SizedBox.shrink();
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.grey[50],
+        border: Border(
+          bottom: BorderSide(color: Colors.grey[300]!, width: 0.5),
+        ),
+      ),
+      child: Stack(
+        children: [
+          // 연결선
+          Positioned(
+            left: 27,
+            bottom: 0,
+            child: Container(width: 2, height: 20, color: Colors.grey[400]),
+          ),
+          // 부모 포스트 카드
+          PostCard(
+            post: _parentPost!,
+            type: PostType.parent,
+            onLike: (postId) => _navigateToParentPost(),
+            onComment: (postId) => _navigateToParentPost(),
+            onRetweet: (postId) => _navigateToParentPost(),
+            onShare: (postId) => _navigateToParentPost(),
+            backgroundColor: Colors.grey[50],
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _navigateToParentPost() {
+    if (_parentPost != null) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (context) => PostDetailPage(post: _parentPost!),
+          settings: const RouteSettings(name: '/post-detail'),
+        ),
+      );
+    }
   }
 
   void _handlePostLike(String postId) {
@@ -387,11 +475,8 @@ class _PostDetailPageState extends State<PostDetailPage> {
   }
 
   void _handleReplyComment(String replyId) {
-    // TODO: 답글에 답글 처리 (답글의 답글)
-    final reply = _replies.firstWhere((r) => r.postID == replyId);
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (context) => PostDetailPage(post: reply)),
-    );
+    // 댓글 버튼 클릭 시 답글 작성창 열기
+    _showReplyBottomSheet();
   }
 
   void _handleReplyRetweet(String replyId) {
@@ -411,6 +496,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
       backgroundColor: Colors.white,
       floatingActionButton: _floatingActionButton(),
       body: CustomScrollView(
+        controller: _scrollController,
         slivers: [
           // 앱바
           SliverAppBar(
@@ -434,6 +520,9 @@ class _PostDetailPageState extends State<PostDetailPage> {
               child: Container(height: 1, color: Colors.grey[200]),
             ),
           ),
+
+          // 부모 포스트 (상위 포스트)
+          if (_parentPost != null) SliverToBoxAdapter(child: _parentPostCard()),
 
           // 메인 포스트
           SliverToBoxAdapter(child: _mainPostCard()),

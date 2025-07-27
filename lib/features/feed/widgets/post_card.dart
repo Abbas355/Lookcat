@@ -87,6 +87,7 @@ class _PostCardState extends State<PostCard> {
       print('상세 페이지에서는 클릭 불가1');
       return; // 상세 페이지에서는 클릭 불가
     }
+
     print('상세 페이지에서는 클릭 불가2');
     _navigateToPostDetail(context);
   }
