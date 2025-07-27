@@ -27,6 +27,7 @@ class GraphQLService {
     required String content,
     List<String>? media,
     String? parentID, // 댓글인 경우 부모 포스트 ID
+    String? userType,
   }) async {
     print('GraphQL mutation: ');
 
@@ -58,11 +59,16 @@ class GraphQLService {
     final Map<String, dynamic> inputData = {
       'content': content,
       'mediaHash': graphqlMedia,
+      'userType': userType,
     };
 
     // 댓글인 경우 parentID 추가
     if (parentID != null) {
       inputData['parentID'] = parentID;
+    }
+
+    if (userType != null) {
+      inputData['userType'] = userType;
     }
 
     final options = MutationOptions(
@@ -139,8 +145,10 @@ class GraphQLService {
     const String query = r'''
     query getUserPosts($userHandle: String!, $count: Int) {
       getUserPosts(userHandle: $userHandle, count: $count) {
-        hash
+        postID
+        parentID  
         userHandle
+        type
         content
         media {
           hash

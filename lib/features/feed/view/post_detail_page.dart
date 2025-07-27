@@ -285,6 +285,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
       final result = await _graphqlService.createPost(
         content: _replyController.text.trim(),
         parentID: widget.post.postID, // 부모 포스트 ID 설정
+        userType: "user",
       );
 
       if (result != null) {

@@ -149,6 +149,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
       final post = await GraphQLService().createPost(
         content: _textController.text,
         media: _uploadedMedia.isNotEmpty ? _uploadedMedia : null,
+        userType: "user",
       );
 
       if (mounted) {
