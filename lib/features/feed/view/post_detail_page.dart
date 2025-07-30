@@ -6,8 +6,9 @@ import 'package:lookcat_flutter/services/graphql_service.dart';
 
 class PostDetailPage extends StatefulWidget {
   final Post post;
+  final String? scrollToReplyId; // 초기에 스크롤할 댓글 ID
 
-  const PostDetailPage({super.key, required this.post});
+  const PostDetailPage({super.key, required this.post, this.scrollToReplyId});
 
   @override
   State<PostDetailPage> createState() => _PostDetailPageState();
@@ -23,10 +24,10 @@ class _PostDetailPageState extends State<PostDetailPage> {
   List<Post> _replies = [];
   bool _isLoadingReplies = false;
   bool _isSubmittingReply = false;
+  final Map<String, GlobalKey> _replyKeys = {};
 
-  late Post _mainPost; // 실제 메인 포스트 (클릭한 포스트)
-  Post? _parentPost; // 부모 포스트 (상위에 표시할 포스트)
-  bool _isLoadingParentPost = false;
+  late Post _mainPost; // 원본 포스트 (항상 맨 위)
+  String? _scrollToReplyId; // 스크롤할 댓글 ID
 
   @override
   void initState() {
@@ -35,38 +36,35 @@ class _PostDetailPageState extends State<PostDetailPage> {
   }
 
   Future<void> _initializeMainPost() async {
-    // 클릭한 포스트를 메인으로 설정
-    _mainPost = widget.post;
-
-    // 댓글인 경우 부모 포스트를 로드
+    // 댓글을 클릭한 경우 원본 포스트를 로드
     if (widget.post.isReply && widget.post.parentID != null) {
-      setState(() {
-        _isLoadingParentPost = true;
-      });
-
       try {
-        // parentID로 원본 포스트 로드
         final parentPost = await _graphqlService.fetchPost(
           postID: widget.post.parentID!,
         );
         if (parentPost != null && mounted) {
           setState(() {
-            _parentPost = parentPost;
-            _isLoadingParentPost = false;
+            _mainPost = parentPost;
+            _scrollToReplyId = widget.scrollToReplyId ?? widget.post.postID;
           });
+          _loadReplies();
         }
       } catch (e) {
-        print('부모 포스트 로드 실패: $e');
+        print('원본 포스트 로드 실패: $e');
         if (mounted) {
           setState(() {
-            _isLoadingParentPost = false;
+            _mainPost = widget.post;
+            _scrollToReplyId = widget.scrollToReplyId;
           });
+          _loadReplies();
         }
       }
+    } else {
+      // 일반 포스트인 경우 그대로 사용
+      _mainPost = widget.post;
+      _scrollToReplyId = widget.scrollToReplyId;
+      _loadReplies();
     }
-
-    // 메인 포스트의 댓글들 로드
-    _loadReplies();
   }
 
   @override
@@ -98,6 +96,13 @@ class _PostDetailPageState extends State<PostDetailPage> {
           _replies = replies;
           _isLoadingReplies = false;
         });
+
+        // 초기 스크롤 위치 설정
+        if (_scrollToReplyId != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _scrollToReply(_scrollToReplyId!);
+          });
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -374,8 +379,11 @@ class _PostDetailPageState extends State<PostDetailPage> {
   }
 
   Widget _replyCard(Post reply) {
+    // 각 댓글에 고유한 GlobalKey 할당
+    _replyKeys[reply.postID] ??= GlobalKey();
+
     return Container(
-      key: ValueKey(reply.postID), // 각 댓글에 고유한 ValueKey 할당
+      key: _replyKeys[reply.postID],
       child: PostCard(
         post: reply,
         type: PostType.reply,
@@ -400,46 +408,25 @@ class _PostDetailPageState extends State<PostDetailPage> {
     );
   }
 
-  Widget _parentPostCard() {
-    if (_parentPost == null) return const SizedBox.shrink();
+  void _scrollToReply(String replyId) {
+    final targetKey = _replyKeys[replyId];
+    final context = targetKey?.currentContext;
+    if (context != null) {
+      // RenderBox를 사용해 정확한 위치 계산
+      final RenderBox renderBox = context.findRenderObject() as RenderBox;
+      final position = renderBox.localToGlobal(Offset.zero);
+      final scrollOffset = _scrollController.offset;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.grey[50],
-        border: Border(
-          bottom: BorderSide(color: Colors.grey[300]!, width: 0.5),
-        ),
-      ),
-      child: Stack(
-        children: [
-          // 연결선
-          Positioned(
-            left: 27,
-            bottom: 0,
-            child: Container(width: 2, height: 20, color: Colors.grey[400]),
-          ),
-          // 부모 포스트 카드
-          PostCard(
-            post: _parentPost!,
-            type: PostType.parent,
-            onLike: (postId) => _navigateToParentPost(),
-            onComment: (postId) => _navigateToParentPost(),
-            onRetweet: (postId) => _navigateToParentPost(),
-            onShare: (postId) => _navigateToParentPost(),
-            backgroundColor: Colors.grey[50],
-          ),
-        ],
-      ),
-    );
-  }
+      // 댓글이 화면 상단에서 100픽셀 아래에 오도록 계산
+      final targetScrollOffset = scrollOffset + position.dy - 100;
 
-  void _navigateToParentPost() {
-    if (_parentPost != null) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (context) => PostDetailPage(post: _parentPost!),
-          settings: const RouteSettings(name: '/post-detail'),
+      _scrollController.animateTo(
+        targetScrollOffset.clamp(
+          _scrollController.position.minScrollExtent,
+          _scrollController.position.maxScrollExtent,
         ),
+        duration: const Duration(milliseconds: 800),
+        curve: Curves.easeInOut,
       );
     }
   }
@@ -521,9 +508,6 @@ class _PostDetailPageState extends State<PostDetailPage> {
             ),
           ),
 
-          // 부모 포스트 (상위 포스트)
-          if (_parentPost != null) SliverToBoxAdapter(child: _parentPostCard()),
-
           // 메인 포스트
           SliverToBoxAdapter(child: _mainPostCard()),
 
@@ -566,6 +550,14 @@ class _PostDetailPageState extends State<PostDetailPage> {
                 childCount: _replies.length,
               ),
             ),
+
+          // 더미 공간 - 스크롤을 길게 만들기 위함
+          SliverToBoxAdapter(
+            child: Container(
+              height: MediaQuery.of(context).size.height * 1.5, // 화면 높이의 1.5배
+              color: Colors.transparent,
+            ),
+          ),
         ],
       ),
     );

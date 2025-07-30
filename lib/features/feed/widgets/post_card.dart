@@ -98,12 +98,27 @@ class _PostCardState extends State<PostCard> {
       // return;
     }
     print('상세 페이지에서는 클릭 불가4');
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => PostDetailPage(post: widget.post),
-        settings: const RouteSettings(name: '/post-detail'),
-      ),
-    );
+
+    // 댓글인 경우 부모 포스트의 DetailPage로 이동하면서 스크롤 위치 설정
+    if (widget.post.isReply && widget.post.parentID != null) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (context) => PostDetailPage(
+            post: widget.post, // 댓글 자체를 전달 (내부에서 부모 포스트 로드)
+            scrollToReplyId: widget.post.postID, // 클릭한 댓글로 스크롤
+          ),
+          settings: const RouteSettings(name: '/post-detail'),
+        ),
+      );
+    } else {
+      // 일반 포스트인 경우
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (context) => PostDetailPage(post: widget.post),
+          settings: const RouteSettings(name: '/post-detail'),
+        ),
+      );
+    }
   }
 
   void _handleProfileTap(BuildContext context) {
