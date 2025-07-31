@@ -26,8 +26,9 @@ class _PostDetailPageState extends State<PostDetailPage> {
   bool _isSubmittingReply = false;
   final Map<String, GlobalKey> _replyKeys = {};
 
-  late Post _mainPost; // 원본 포스트 (항상 맨 위)
-  String? _scrollToReplyId; // 스크롤할 댓글 ID
+  Post? _mainPost; // nullable로 변경
+  String? _scrollToReplyId;
+  String? _activeReplyId; // 현재 답글 작성 중인 댓글 ID
 
   @override
   void initState() {
@@ -36,35 +37,55 @@ class _PostDetailPageState extends State<PostDetailPage> {
   }
 
   Future<void> _initializeMainPost() async {
-    // 댓글을 클릭한 경우 원본 포스트를 로드
+    print('[_initializeMainPost] Starting initialization');
+    print('[_initializeMainPost] Widget post ID: ${widget.post.postID}');
+    print('[_initializeMainPost] Widget post isReply: ${widget.post.isReply}');
+    print(
+      '[_initializeMainPost] Widget post parentID: ${widget.post.parentID}',
+    );
+
+    // 댓글을 클릭한 경우 무조건 부모 포스트를 메인으로 설정
     if (widget.post.isReply && widget.post.parentID != null) {
+      print(
+        '[_initializeMainPost] Loading parent post: ${widget.post.parentID}',
+      );
       try {
         final parentPost = await _graphqlService.fetchPost(
           postID: widget.post.parentID!,
         );
         if (parentPost != null && mounted) {
           setState(() {
-            _mainPost = parentPost;
-            _scrollToReplyId = widget.scrollToReplyId ?? widget.post.postID;
+            _mainPost = parentPost; // 부모 포스트를 메인으로
+            _scrollToReplyId = widget.post.postID; // 클릭한 댓글로 스크롤
+            // 댓글을 클릭해서 들어온 경우에만 해당 댓글에 답글 입력 필드 표시
+            if (widget.scrollToReplyId != null) {
+              _activeReplyId = widget.post.postID;
+            }
           });
+          print(
+            '[_initializeMainPost] Parent post loaded: ${parentPost.postID}',
+          );
+          print('[_initializeMainPost] Will scroll to: ${widget.post.postID}');
+          print(
+            '[_initializeMainPost] Active reply ID set to: $_activeReplyId',
+          );
           _loadReplies();
+          return; // 성공했으면 여기서 종료
         }
       } catch (e) {
-        print('원본 포스트 로드 실패: $e');
-        if (mounted) {
-          setState(() {
-            _mainPost = widget.post;
-            _scrollToReplyId = widget.scrollToReplyId;
-          });
-          _loadReplies();
-        }
+        print('[_initializeMainPost] Parent post load failed: $e');
       }
-    } else {
-      // 일반 포스트인 경우 그대로 사용
+    }
+
+    // 일반 포스트이거나 부모 로딩 실패한 경우
+    setState(() {
       _mainPost = widget.post;
       _scrollToReplyId = widget.scrollToReplyId;
-      _loadReplies();
-    }
+    });
+    print(
+      '[_initializeMainPost] Using current post as main: ${widget.post.postID}',
+    );
+    _loadReplies();
   }
 
   @override
@@ -76,17 +97,19 @@ class _PostDetailPageState extends State<PostDetailPage> {
   }
 
   Future<void> _loadReplies() async {
+    if (_mainPost == null) return;
+
     setState(() {
       _isLoadingReplies = true;
     });
 
     try {
-      print('Loading comments for postID: ${_mainPost.postID}');
+      print('Loading comments for postID: ${_mainPost!.postID}');
 
-      // GraphQL로 실제 댓글 데이터 가져오기
+      // GraphQL로 직접 댓글만 가져오기
       final replies = await _graphqlService.fetchComments(
-        parentID: _mainPost.postID,
-        count: 50, // 최대 50개의 댓글
+        parentID: _mainPost!.postID,
+        count: 50,
       );
 
       print('Loaded ${replies.length} replies');
@@ -112,7 +135,6 @@ class _PostDetailPageState extends State<PostDetailPage> {
       }
       print('댓글 로드 실패: $e');
 
-      // 에러 발생 시 사용자에게 알림
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -125,212 +147,104 @@ class _PostDetailPageState extends State<PostDetailPage> {
     }
   }
 
-  Widget _floatingActionButton() {
-    return FloatingActionButton(
-      backgroundColor: const Color(0xFF87E419),
-      onPressed: () {
-        _showReplyBottomSheet();
-      },
-      child: const Icon(Icons.add, color: Colors.white),
-    );
-  }
-
-  void _showReplyBottomSheet() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => _buildReplyBottomSheet(),
-    );
-  }
-
-  Widget _buildReplyBottomSheet() {
+  Widget _simpleReplyInput() {
     return Container(
-      height: MediaQuery.of(context).size.height * 0.75,
-      decoration: const BoxDecoration(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(20),
-          topRight: Radius.circular(20),
-        ),
+        border: Border(bottom: BorderSide(color: Colors.grey[200]!, width: 1)),
       ),
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: Column(
-          children: [
-            // 핸들 바
-            Container(
-              margin: const EdgeInsets.only(top: 8),
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey[300],
-                borderRadius: BorderRadius.circular(2),
-              ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const CircleAvatar(
+            radius: 20,
+            backgroundImage: CachedNetworkImageProvider(
+              'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
             ),
-
-            // 헤더
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text(
-                      '취소',
-                      style: TextStyle(color: Colors.grey),
-                    ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: _replyController,
+                  focusNode: _replyFocusNode,
+                  maxLines: null,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontFamily: 'Roboto Mono',
                   ),
-                  const Spacer(),
-                  const Text(
-                    '트윗에 답글 달기',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
+                  decoration: InputDecoration(
+                    hintText: _mainPost != null
+                        ? '${_mainPost!.username}님에게 답글'
+                        : '답글 작성',
+                    hintStyle: TextStyle(
+                      color: Colors.grey[500],
                       fontFamily: 'Roboto Mono',
                     ),
+                    border: InputBorder.none,
                   ),
-                  const Spacer(),
-                  TextButton(
-                    onPressed: _isSubmittingReply ? null : _submitReply,
-                    child: _isSubmittingReply
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text(
-                            '답글',
-                            style: TextStyle(
-                              color: Color(0xFF87E419),
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                  ),
-                ],
-              ),
-            ),
-
-            const Divider(height: 1),
-
-            // 원본 포스트 (축약된 형태)
-            Container(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CircleAvatar(
-                    radius: 20,
-                    backgroundImage: _mainPost.userAvatar.isNotEmpty
-                        ? CachedNetworkImageProvider(_mainPost.userAvatar)
-                        : null,
-                    backgroundColor: Colors.grey[300],
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        RichText(
-                          text: TextSpan(
-                            style: const TextStyle(color: Colors.black),
-                            children: [
-                              TextSpan(
-                                text: _mainPost.username,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontFamily: 'Roboto Mono',
-                                ),
-                              ),
-                              TextSpan(
-                                text:
-                                    ' ${_mainPost.userHandle} · ${_mainPost.timeAgo}',
-                                style: TextStyle(
-                                  color: Colors.grey[600],
-                                  fontFamily: 'Roboto Mono',
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          _mainPost.content,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            height: 1.4,
-                            fontFamily: 'Roboto Mono',
-                          ),
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // 답글 입력 영역
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    const CircleAvatar(
-                      radius: 20,
-                      backgroundImage: CachedNetworkImageProvider(
-                        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextField(
-                        controller: _replyController,
-                        focusNode: _replyFocusNode,
-                        maxLines: null,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontFamily: 'Roboto Mono',
+                    ElevatedButton(
+                      onPressed: _isSubmittingReply ? null : _submitReply,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF87E419),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
                         ),
-                        decoration: InputDecoration(
-                          hintText: '${_mainPost.username}님에게 답글',
-                          hintStyle: TextStyle(
-                            color: Colors.grey[500],
-                            fontFamily: 'Roboto Mono',
-                          ),
-                          border: InputBorder.none,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 8,
                         ),
-                        autofocus: true,
                       ),
+                      child: _isSubmittingReply
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text(
+                              '답글',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontFamily: 'Roboto Mono',
+                              ),
+                            ),
                     ),
                   ],
                 ),
-              ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   Future<void> _submitReply() async {
-    if (_replyController.text.trim().isEmpty) return;
+    if (_replyController.text.trim().isEmpty || _mainPost == null) return;
 
     setState(() {
       _isSubmittingReply = true;
     });
 
     try {
-      print('Submitting reply to postID: ${_mainPost.postID}');
+      print('Submitting reply to postID: ${_mainPost!.postID}');
 
       // GraphQL로 실제 댓글 생성
       final result = await _graphqlService.createPost(
         content: _replyController.text.trim(),
-        parentID: _mainPost.postID, // 부모 포스트 ID 설정
+        parentID: _mainPost!.postID, // 부모 포스트 ID 설정
         userType: "user",
       );
 
@@ -345,7 +259,6 @@ class _PostDetailPageState extends State<PostDetailPage> {
             _replyController.clear();
             _isSubmittingReply = false;
           });
-          Navigator.pop(context); // 바텀시트 닫기
 
           // 성공 메시지
           ScaffoldMessenger.of(context).showSnackBar(
@@ -398,7 +311,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
   Widget _mainPostCard() {
     return PostCard(
-      post: _mainPost,
+      post: _mainPost!,
       type: PostType.detail,
       onLike: _handlePostLike,
       onComment: _handlePostComment,
@@ -409,25 +322,38 @@ class _PostDetailPageState extends State<PostDetailPage> {
   }
 
   void _scrollToReply(String replyId) {
+    print('[_scrollToReply] Scrolling to reply: $replyId');
+
     final targetKey = _replyKeys[replyId];
     final context = targetKey?.currentContext;
+
     if (context != null) {
-      // RenderBox를 사용해 정확한 위치 계산
-      final RenderBox renderBox = context.findRenderObject() as RenderBox;
-      final position = renderBox.localToGlobal(Offset.zero);
-      final scrollOffset = _scrollController.offset;
-
-      // 댓글이 화면 상단에서 100픽셀 아래에 오도록 계산
-      final targetScrollOffset = scrollOffset + position.dy - 100;
-
-      _scrollController.animateTo(
-        targetScrollOffset.clamp(
-          _scrollController.position.minScrollExtent,
-          _scrollController.position.maxScrollExtent,
-        ),
-        duration: const Duration(milliseconds: 800),
-        curve: Curves.easeInOut,
-      );
+      // 간단한 스크롤
+      Future.delayed(const Duration(milliseconds: 100), () {
+        final currentContext = targetKey?.currentContext;
+        if (currentContext != null) {
+          Scrollable.ensureVisible(
+            currentContext,
+            duration: const Duration(milliseconds: 600),
+            curve: Curves.easeInOut,
+            alignment: 0.1,
+          );
+        }
+      });
+    } else {
+      print('[_scrollToReply] Context not found, retrying...');
+      // 한 번만 재시도
+      Future.delayed(const Duration(milliseconds: 300), () {
+        final retryKey = _replyKeys[replyId];
+        if (retryKey?.currentContext != null) {
+          Scrollable.ensureVisible(
+            retryKey!.currentContext!,
+            duration: const Duration(milliseconds: 600),
+            curve: Curves.easeInOut,
+            alignment: 0.1,
+          );
+        }
+      });
     }
   }
 
@@ -437,7 +363,11 @@ class _PostDetailPageState extends State<PostDetailPage> {
   }
 
   void _handlePostComment(String postId) {
-    _showReplyBottomSheet();
+    // 메인 포스트 아래 답글 입력 필드로 포커스 이동
+    setState(() {
+      _activeReplyId = null; // 다른 답글 입력 필드는 닫기
+    });
+    _replyFocusNode.requestFocus();
   }
 
   void _handlePostRetweet(String postId) {
@@ -462,8 +392,22 @@ class _PostDetailPageState extends State<PostDetailPage> {
   }
 
   void _handleReplyComment(String replyId) {
-    // 댓글 버튼 클릭 시 답글 작성창 열기
-    _showReplyBottomSheet();
+    // 답글 입력 필드를 해당 댓글 아래에 표시
+    setState(() {
+      if (_activeReplyId == replyId) {
+        _activeReplyId = null; // 이미 열려있으면 닫기
+      } else {
+        _activeReplyId = replyId; // 새로 열기
+      }
+      _replyController.clear();
+    });
+
+    // 답글 입력 필드가 열렸으면 포커스
+    if (_activeReplyId == replyId) {
+      Future.delayed(const Duration(milliseconds: 100), () {
+        _replyFocusNode.requestFocus();
+      });
+    }
   }
 
   void _handleReplyRetweet(String replyId) {
@@ -478,10 +422,26 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_mainPost == null) {
+      return Scaffold(
+        backgroundColor: Colors.white,
+        appBar: AppBar(
+          title: const Text('게시글'),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back, color: Colors.black),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ),
+        body: const Center(
+          child: CircularProgressIndicator(color: Color(0xFF87E419)),
+        ),
+      );
+    }
+
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: Colors.white,
-      floatingActionButton: _floatingActionButton(),
+      resizeToAvoidBottomInset: true,
       body: CustomScrollView(
         controller: _scrollController,
         slivers: [
@@ -511,55 +471,251 @@ class _PostDetailPageState extends State<PostDetailPage> {
           // 메인 포스트
           SliverToBoxAdapter(child: _mainPostCard()),
 
+          // 답글 입력 필드 (항상 메인 포스트 아래)
+          SliverToBoxAdapter(child: _simpleReplyInput()),
+
           // 구분선
           SliverToBoxAdapter(
             child: Container(height: 6, color: Colors.grey[100]),
           ),
 
-          // 댓글 리스트
-          if (_isLoadingReplies)
-            const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.all(32),
-                child: Center(
-                  child: CircularProgressIndicator(color: Color(0xFF87E419)),
-                ),
-              ),
-            )
-          else if (_replies.isEmpty)
-            const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.all(32),
-                child: Center(
-                  child: Text(
-                    '아직 댓글이 없습니다.\n첫 번째 댓글을 남겨보세요!',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.grey,
-                      fontSize: 16,
-                      fontFamily: 'Roboto Mono',
-                    ),
-                  ),
-                ),
-              ),
-            )
-          else
-            SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (context, index) => _replyCard(_replies[index]),
-                childCount: _replies.length,
-              ),
-            ),
+          // 댓글 리스트 (동적으로 구성)
+          ..._buildDynamicRepliesList(),
 
-          // 더미 공간 - 스크롤을 길게 만들기 위함
+          // 더미 공간
           SliverToBoxAdapter(
             child: Container(
-              height: MediaQuery.of(context).size.height * 1.5, // 화면 높이의 1.5배
+              height: MediaQuery.of(context).size.height * 1.5,
               color: Colors.transparent,
             ),
           ),
         ],
       ),
     );
+  }
+
+  List<Widget> _buildDynamicRepliesList() {
+    List<Widget> slivers = [];
+
+    // 로딩 중일 때
+    if (_isLoadingReplies) {
+      slivers.add(
+        const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(
+              child: CircularProgressIndicator(color: Color(0xFF87E419)),
+            ),
+          ),
+        ),
+      );
+      return slivers;
+    }
+
+    // 댓글이 없을 때
+    if (_replies.isEmpty) {
+      slivers.add(
+        const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(
+              child: Text(
+                '아직 댓글이 없습니다.\n첫 번째 댓글을 남겨보세요!',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.grey,
+                  fontSize: 16,
+                  fontFamily: 'Roboto Mono',
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      return slivers;
+    }
+
+    // 댓글 리스트 구성
+    for (int i = 0; i < _replies.length; i++) {
+      final reply = _replies[i];
+
+      // 댓글 카드 추가
+      slivers.add(SliverToBoxAdapter(child: _replyCard(reply)));
+
+      // 클릭한 댓글이면 그 아래에 답글 입력 필드 추가
+      if (_activeReplyId != null && reply.postID == _activeReplyId) {
+        print(
+          '[_buildDynamicRepliesList] Adding reply input for: ${reply.postID}',
+        );
+        slivers.add(SliverToBoxAdapter(child: _replyInputForComment(reply)));
+      }
+    }
+
+    print('[_buildDynamicRepliesList] Active reply ID: $_activeReplyId');
+    print('[_buildDynamicRepliesList] Total slivers: ${slivers.length}');
+    return slivers;
+  }
+
+  Widget _replyInputForComment(Post targetComment) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.grey[50],
+        border: Border(
+          top: BorderSide(color: Colors.grey[300]!, width: 1),
+          bottom: BorderSide(color: Colors.grey[300]!, width: 1),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const CircleAvatar(
+            radius: 20,
+            backgroundImage: CachedNetworkImageProvider(
+              'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: _replyController,
+                  focusNode: _replyFocusNode,
+                  maxLines: null,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontFamily: 'Roboto Mono',
+                  ),
+                  decoration: InputDecoration(
+                    hintText: '${targetComment.username}님에게 답글',
+                    hintStyle: TextStyle(
+                      color: Colors.grey[500],
+                      fontFamily: 'Roboto Mono',
+                    ),
+                    border: InputBorder.none,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    TextButton(
+                      onPressed: () {
+                        setState(() {
+                          _activeReplyId = null;
+                          _replyController.clear();
+                        });
+                      },
+                      child: const Text(
+                        '취소',
+                        style: TextStyle(color: Colors.grey),
+                      ),
+                    ),
+                    ElevatedButton(
+                      onPressed: _isSubmittingReply
+                          ? null
+                          : () => _submitReplyToComment(targetComment),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF87E419),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 8,
+                        ),
+                      ),
+                      child: _isSubmittingReply
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text(
+                              '답글',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontFamily: 'Roboto Mono',
+                              ),
+                            ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _submitReplyToComment(Post targetComment) async {
+    if (_replyController.text.trim().isEmpty) return;
+
+    setState(() {
+      _isSubmittingReply = true;
+    });
+
+    try {
+      print('Submitting reply to commentID: ${targetComment.postID}');
+
+      // GraphQL로 실제 댓글 생성
+      final result = await _graphqlService.createPost(
+        content: _replyController.text.trim(),
+        parentID: targetComment.postID, // 댓글 ID 설정
+        userType: "user",
+      );
+
+      if (result != null) {
+        print('Reply created successfully: ${result['postID']}');
+
+        // 댓글 목록 새로고침
+        await _loadReplies();
+
+        if (mounted) {
+          setState(() {
+            _replyController.clear();
+            _isSubmittingReply = false;
+            _activeReplyId = null; // 답글 입력 필드 닫기
+          });
+
+          // 성공 메시지
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('댓글이 작성되었습니다.'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      } else {
+        throw Exception('댓글 작성에 실패했습니다.');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isSubmittingReply = false;
+        });
+      }
+      print('댓글 전송 실패: $e');
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('댓글 전송에 실패했습니다: $e'),
+            backgroundColor: Colors.red,
+            action: SnackBarAction(
+              label: '다시 시도',
+              onPressed: () => _submitReplyToComment(targetComment),
+            ),
+          ),
+        );
+      }
+    }
   }
 }
