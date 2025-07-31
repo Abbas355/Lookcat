@@ -471,8 +471,9 @@ class _PostDetailPageState extends State<PostDetailPage> {
           // 메인 포스트
           SliverToBoxAdapter(child: _mainPostCard()),
 
-          // 답글 입력 필드 (항상 메인 포스트 아래)
-          SliverToBoxAdapter(child: _simpleReplyInput()),
+          // 답글 입력 필드 (댓글 클릭으로 들어온 경우가 아닐 때만 표시)
+          if (_activeReplyId == null)
+            SliverToBoxAdapter(child: _simpleReplyInput()),
 
           // 구분선
           SliverToBoxAdapter(
