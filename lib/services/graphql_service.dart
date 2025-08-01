@@ -12,6 +12,30 @@ class GraphQLService {
   ); // 프로덕션용
   static final _secureStorage = const FlutterSecureStorage();
 
+  // 프로필 이미지 캐싱을 위한 정적 맵
+  static final Map<String, String?> _profileImageCache = {};
+
+  // userHandle로 프로필 이미지 조회 (캐싱 포함)
+  Future<String?> _getProfileImage(String userHandle) async {
+    // 캐시에서 먼저 확인
+    if (_profileImageCache.containsKey(userHandle)) {
+      return _profileImageCache[userHandle];
+    }
+
+    try {
+      final userProfile = await getUserProfile(userHandle: userHandle);
+      final profileImg = userProfile?['profileImg'];
+
+      // 캐시에 저장
+      _profileImageCache[userHandle] = profileImg;
+      return profileImg;
+    } catch (e) {
+      print('프로필 이미지 조회 실패 for $userHandle: $e');
+      _profileImageCache[userHandle] = '';
+      return '';
+    }
+  }
+
   static Future<GraphQLClient> getClient() async {
     final token = await _secureStorage.read(key: 'jwt_token');
     // print('Token:');
@@ -130,7 +154,22 @@ class GraphQLService {
       }
       final List<dynamic> data = result.data?['getPost'] ?? [];
 
-      return data.map((json) => Post.fromJson(json)).toList();
+      // 각 포스트에 대해 사용자 프로필 이미지 가져오기
+      List<Post> posts = [];
+      for (var json in data) {
+        String? profileImg;
+
+        // userHandle이 있으면 해당 사용자의 profileImg 조회 (캐싱 사용)
+        if (json['userHandle'] != null && json['userHandle'].isNotEmpty) {
+          profileImg = await _getProfileImage(json['userHandle']);
+        }
+
+        // Post JSON에 profileImg 추가
+        json['profileImg'] = profileImg;
+        posts.add(Post.fromJson(json));
+      }
+
+      return posts;
     } catch (e, stack) {
       print('GraphQL ERROR: $e');
       print('STACK: $stack');
@@ -217,7 +256,23 @@ class GraphQLService {
         throw Exception(result.exception.toString());
       }
       final List<dynamic> data = result.data?['getUserPosts'] ?? [];
-      return data.map((json) => Post.fromJson(json)).toList();
+
+      // 각 포스트에 대해 사용자 프로필 이미지 가져오기
+      List<Post> posts = [];
+      for (var json in data) {
+        String? profileImg;
+
+        // userHandle이 있으면 해당 사용자의 profileImg 조회 (캐싱 사용)
+        if (json['userHandle'] != null && json['userHandle'].isNotEmpty) {
+          profileImg = await _getProfileImage(json['userHandle']);
+        }
+
+        // Post JSON에 profileImg 추가
+        json['profileImg'] = profileImg;
+        posts.add(Post.fromJson(json));
+      }
+
+      return posts;
     } catch (e, stack) {
       print('GraphQL ERROR: $e');
       print('STACK: $stack');
@@ -308,7 +363,22 @@ class GraphQLService {
       final List<dynamic> data = result.data?['getComments'] ?? [];
       print('Fetched ${data.length} comments for parentID: $parentID');
 
-      return data.map((json) => Post.fromJson(json)).toList();
+      // 각 댓글에 대해 사용자 프로필 이미지 가져오기
+      List<Post> posts = [];
+      for (var json in data) {
+        String? profileImg;
+
+        // userHandle이 있으면 해당 사용자의 profileImg 조회 (캐싱 사용)
+        if (json['userHandle'] != null && json['userHandle'].isNotEmpty) {
+          profileImg = await _getProfileImage(json['userHandle']);
+        }
+
+        // Post JSON에 profileImg 추가
+        json['profileImg'] = profileImg;
+        posts.add(Post.fromJson(json));
+      }
+
+      return posts;
     } catch (e, stack) {
       print('GraphQL ERROR in fetchComments: $e');
       print('STACK: $stack');
@@ -362,9 +432,14 @@ class GraphQLService {
         handle
         headerImg
         profileImg
+        headerImgHandle
+        profileImgHandle
         nickname
-        userId
+        userId  
         bio
+        catLevel
+        catFrends
+        followers
       }
     }
   ''';
@@ -396,8 +471,8 @@ class GraphQLService {
   }
 
   Future<void> updateProfile({
-    String? headerImg,
-    String? profileImg,
+    String? headerImgHandle,
+    String? profileImgHandle,
     String? nickname,
     String? userId,
     String? bio,
@@ -411,8 +486,8 @@ class GraphQLService {
     ''';
     final variables = {
       'input': {
-        if (headerImg != null) 'headerImg': headerImg,
-        if (profileImg != null) 'profileImg': profileImg,
+        if (headerImgHandle != null) 'headerImgHandle': headerImgHandle,
+        if (profileImgHandle != null) 'profileImgHandle': profileImgHandle,
         if (nickname != null) 'nickname': nickname,
         if (userId != null) 'userId': userId,
         if (bio != null) 'bio': bio,

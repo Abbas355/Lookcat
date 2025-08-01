@@ -129,6 +129,14 @@ class _FeedPageState extends State<FeedPage> {
                         ),
                       );
                     },
+                    onDelete: (postId) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('삭제 기능은 준비 중입니다.'),
+                          backgroundColor: Color(0xFF87E419),
+                        ),
+                      );
+                    },
                   );
                 },
               ),

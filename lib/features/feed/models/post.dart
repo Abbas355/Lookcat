@@ -3,7 +3,7 @@ class Post {
   final String? parentID;
   final String username;
   final String userHandle;
-  final String userAvatar;
+  final String? profileImg;
   final String content;
   final String type;
   final List<PostMedia>? media;
@@ -21,7 +21,7 @@ class Post {
     this.parentID, // 댓글인 경우에만 값이 있음
     required this.username,
     required this.userHandle,
-    required this.userAvatar,
+    this.profileImg,
     required this.content,
     required this.type,
     this.media,
@@ -38,6 +38,9 @@ class Post {
 
   // 루트 포스트인지 확인하는 getter
   bool get isRootPost => parentID == null;
+
+  // PostCard 호환성을 위한 userAvatar getter
+  String get userAvatar => profileImg ?? '';
 
   String get timeAgo {
     final now = DateTime.now();
@@ -67,9 +70,7 @@ class Post {
       parentID: json['parentID'], // 댓글인 경우에만 값이 있음
       username: json['username'] ?? '',
       userHandle: json['userHandle'] ?? '',
-      userAvatar: json['userAvatar']?.isNotEmpty == true
-          ? json['userAvatar']
-          : 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80',
+      profileImg: json['profileImg'] ?? '',
       content: json['content'] ?? '',
       type: json['type'] ?? '',
       media: mediaList,
@@ -88,7 +89,7 @@ class Post {
       'parentID': parentID,
       'username': username,
       'userHandle': userHandle,
-      'userAvatar': userAvatar,
+      'profileImg': profileImg,
       'content': content,
       'type': type,
       'media': media?.map((m) => m.toJson()).toList(),

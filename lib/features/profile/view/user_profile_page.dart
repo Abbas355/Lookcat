@@ -95,12 +95,21 @@ class _UserProfilePageState extends State<UserProfilePage>
       }
       print('@@@@@@@@@@@@@@@profileImgUrl: $profileImgUrl');
       print('@@@@@@@@@@@@@@@headerImgUrl: $headerImgUrl');
+      print(
+        '@@@@@@@@@@@@@@@profileImgHandle: ${userProfile?['profileImgHandle']}',
+      );
+      print(
+        '@@@@@@@@@@@@@@@headerImgHandle: ${userProfile?['headerImgHandle']}',
+      );
+
       if (mounted) {
         setState(() {
           _userProfile = {
             ...?userProfile,
             'profileImg': profileImgUrl,
             'headerImg': headerImgUrl,
+            'profileImgHandle': userProfile?['profileImgHandle'],
+            'headerImgHandle': userProfile?['headerImgHandle'],
           };
           _isProfileLoading = false;
         });
@@ -249,10 +258,49 @@ class _UserProfilePageState extends State<UserProfilePage>
                     ),
               actions: [
                 if (_isProfileCheckComplete && _isOwnProfile)
-                  IconButton(
+                  PopupMenuButton<String>(
                     icon: const Icon(Icons.settings, color: Colors.black),
-                    onPressed: () {
-                      // 설정 페이지로 이동
+                    onSelected: (value) async {
+                      if (value == 'edit_profile') {
+                        final result = await Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (context) => UserProfileEditPage(
+                              initialProfile: _userProfile,
+                            ),
+                          ),
+                        );
+                        // 저장이 성공했으면 프로필 정보 다시 로드
+                        if (result == true) {
+                          await _loadUserProfile();
+                        }
+                      } else if (value == 'sponsorship_settings') {
+                        // 후원 설정 페이지로 이동
+                        // TODO: 후원 설정 페이지 구현 후 연결
+                      }
+                    },
+                    itemBuilder: (BuildContext context) {
+                      return [
+                        const PopupMenuItem<String>(
+                          value: 'edit_profile',
+                          child: Row(
+                            children: [
+                              Icon(Icons.edit, color: Colors.black),
+                              SizedBox(width: 8),
+                              Text('프로필 편집'),
+                            ],
+                          ),
+                        ),
+                        const PopupMenuItem<String>(
+                          value: 'sponsorship_settings',
+                          child: Row(
+                            children: [
+                              Icon(Icons.settings, color: Colors.black),
+                              SizedBox(width: 8),
+                              Text('후원 설정'),
+                            ],
+                          ),
+                        ),
+                      ];
                     },
                   )
                 else if (_isProfileCheckComplete && !_isOwnProfile)
@@ -491,22 +539,7 @@ class _UserProfilePageState extends State<UserProfilePage>
                       _buildIconButton(context, icon: Icons.mail_outline),
                       const SizedBox(width: 8),
                     ],
-                    if (_isProfileCheckComplete && _isOwnProfile)
-                      _buildChipButton(
-                        context,
-                        label: '프로필 편집',
-                        color: const Color(0xFF87E419),
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (context) => UserProfileEditPage(
-                                initialProfile: _userProfile,
-                              ),
-                            ),
-                          );
-                        },
-                      )
-                    else if (_isProfileCheckComplete && !_isOwnProfile) ...[
+                    if (_isProfileCheckComplete && !_isOwnProfile) ...[
                       _buildChipButton(
                         context,
                         label: '후원',
@@ -557,10 +590,6 @@ class _UserProfilePageState extends State<UserProfilePage>
             const SizedBox(height: 16),
             _buildStatsAndHousing(),
             const SizedBox(height: 24),
-            if (_isProfileCheckComplete && _isOwnProfile) ...[
-              _buildPersonalInfo(),
-              const SizedBox(height: 24),
-            ],
             _buildRecentAchievements(),
             const SizedBox(height: 16),
           ],
@@ -661,40 +690,21 @@ class _UserProfilePageState extends State<UserProfilePage>
         children: [
           Expanded(
             flex: 4,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                _buildStatRow('Cat Frends', '45'),
-                const SizedBox(height: 8),
-                _buildStatRow('Followers', '200'),
-                const SizedBox(height: 8),
-                _buildStatRow('Cat Level', '1'),
-              ],
-            ),
-          ),
-          VerticalDivider(
-            color: Colors.grey[300],
-            thickness: 1,
-            width: 32,
-            indent: 8,
-            endIndent: 8,
-          ),
-          Expanded(
-            flex: 5,
-            child: AspectRatio(
-              aspectRatio: 1.0,
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                  image: const DecorationImage(
-                    image: CachedNetworkImageProvider(
-                      'https://i.pinimg.com/originals/7c/d2/33/7cd233a3a2d217988229a8f4c9a17112.gif',
-                    ),
-                    fit: BoxFit.cover,
-                  ),
+                _buildStatItem(
+                  '${_userProfile?['catFrends'] ?? 0}',
+                  'Cat Frends',
                 ),
-              ),
+                const SizedBox(width: 20),
+                _buildStatItem(
+                  '${_userProfile?['followers'] ?? 0}',
+                  'Followers',
+                ),
+                const SizedBox(width: 20),
+                _buildStatItem('${_userProfile?['catLevel'] ?? 1}', 'CatLevel'),
+              ],
             ),
           ),
         ],
@@ -729,6 +739,31 @@ class _UserProfilePageState extends State<UserProfilePage>
     );
   }
 
+  Widget _buildStatItem(String value, String label) {
+    return Row(
+      children: [
+        Text(
+          value,
+          style: const TextStyle(
+            color: Colors.black,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            fontFamily: 'Roboto Mono',
+          ),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: TextStyle(
+            color: Colors.grey[600],
+            fontSize: 14,
+            fontFamily: 'Roboto Mono',
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildRecentAchievements() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -743,22 +778,6 @@ class _UserProfilePageState extends State<UserProfilePage>
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
                 fontFamily: 'Roboto Mono',
-              ),
-            ),
-            OutlinedButton(
-              onPressed: () {},
-              child: const Text('Details'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Colors.black,
-                side: BorderSide(color: Colors.grey[400]!),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                minimumSize: const Size(50, 10),
               ),
             ),
           ],
@@ -786,7 +805,6 @@ class _UserProfilePageState extends State<UserProfilePage>
               ),
             ),
           ),
-          Icon(Icons.chevron_right, color: Colors.grey[500], size: 20),
         ],
       ),
     );

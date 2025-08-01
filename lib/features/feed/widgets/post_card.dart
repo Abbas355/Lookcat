@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:intl/intl.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../models/post.dart';
 import '../view/post_detail_page.dart';
 import 'package:lookcat_flutter/features/profile/view/user_profile_page.dart';
@@ -12,6 +13,8 @@ class PostCard extends StatefulWidget {
   final Function(String) onComment;
   final Function(String) onRetweet;
   final Function(String) onShare;
+  final Function(String)? onDelete; // 삭제 콜백 추가
+  final Function(String)? onReport; // 신고 콜백 추가
   final Color? backgroundColor;
   final VoidCallback? onProfileTap;
   final PostType type; // flutter_twitter_clone의 TweetType과 유사
@@ -24,6 +27,8 @@ class PostCard extends StatefulWidget {
     required this.onComment,
     required this.onRetweet,
     required this.onShare,
+    this.onDelete,
+    this.onReport,
     this.backgroundColor,
     this.onProfileTap,
     this.type = PostType.post, // 기본값은 일반 포스트
@@ -36,13 +41,34 @@ class PostCard extends StatefulWidget {
 
 class _PostCardState extends State<PostCard> {
   final MediaApiService _mediaService = MediaApiService();
+  final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
   String? _mediaUrl;
   bool _isLoadingMedia = false;
+  bool? _isOwnPost; // 자신의 포스트인지 확인
 
   @override
   void initState() {
     super.initState();
     _loadMediaUrl();
+    _checkIfOwnPost();
+  }
+
+  Future<void> _checkIfOwnPost() async {
+    try {
+      final currentUserHandle = await _secureStorage.read(key: 'userHandle');
+      if (currentUserHandle != null && mounted) {
+        setState(() {
+          _isOwnPost = currentUserHandle == widget.post.userHandle;
+        });
+      }
+    } catch (e) {
+      print('현재 사용자 확인 오류: $e');
+      if (mounted) {
+        setState(() {
+          _isOwnPost = false;
+        });
+      }
+    }
   }
 
   Future<void> _loadMediaUrl() async {
@@ -321,10 +347,55 @@ class _PostCardState extends State<PostCard> {
             ),
           ),
           const SizedBox(width: 8),
-          Icon(
-            Icons.more_horiz,
-            color: secondaryTextColor,
-            size: widget.type == PostType.reply ? 16 : 18,
+          PopupMenuButton<String>(
+            icon: Icon(
+              Icons.more_horiz,
+              color: secondaryTextColor,
+              size: widget.type == PostType.reply ? 16 : 18,
+            ),
+            onSelected: (value) {
+              if (value == 'delete') {
+                widget.onDelete?.call(widget.post.postID);
+              } else if (value == 'report') {
+                widget.onReport?.call(widget.post.postID);
+              }
+            },
+            itemBuilder: (BuildContext context) {
+              // 아직 사용자 확인이 완료되지 않은 경우 빈 리스트 반환
+              if (_isOwnPost == null) {
+                return [];
+              }
+
+              if (_isOwnPost == true) {
+                // 자신의 포스트인 경우 삭제하기만 표시
+                return [
+                  const PopupMenuItem<String>(
+                    value: 'delete',
+                    child: Row(
+                      children: [
+                        Icon(Icons.delete_outline, color: Colors.red),
+                        SizedBox(width: 8),
+                        Text('삭제하기', style: TextStyle(color: Colors.red)),
+                      ],
+                    ),
+                  ),
+                ];
+              } else {
+                // 다른 사람의 포스트인 경우 신고하기만 표시
+                return [
+                  const PopupMenuItem<String>(
+                    value: 'report',
+                    child: Row(
+                      children: [
+                        Icon(Icons.report_outlined, color: Colors.orange),
+                        SizedBox(width: 8),
+                        Text('신고하기', style: TextStyle(color: Colors.orange)),
+                      ],
+                    ),
+                  ),
+                ];
+              }
+            },
           ),
         ],
       ),

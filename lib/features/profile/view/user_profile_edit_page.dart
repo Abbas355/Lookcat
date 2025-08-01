@@ -23,6 +23,8 @@ class _UserProfileEditPageState extends State<UserProfileEditPage> {
   DateTime? _birthDate;
   String? _profileImg;
   String? _profileImgHandle;
+  String? _headerImg;
+  String? _headerImgHandle;
   File? _pickedImageFile;
   bool _isUploading = false;
 
@@ -48,6 +50,9 @@ class _UserProfileEditPageState extends State<UserProfileEditPage> {
       text: widget.initialProfile?['website'] ?? '',
     );
     _profileImg = widget.initialProfile?['profileImg'];
+    _profileImgHandle = widget.initialProfile?['profileImgHandle'];
+    _headerImg = widget.initialProfile?['headerImg'];
+    _headerImgHandle = widget.initialProfile?['headerImgHandle'];
   }
 
   @override
@@ -61,24 +66,27 @@ class _UserProfileEditPageState extends State<UserProfileEditPage> {
     super.dispose();
   }
 
-  Future<void> _pickImage() async {
+  Future<void> _pickImage({required bool isHeader}) async {
     final picker = ImagePicker();
     final picked = await picker.pickImage(source: ImageSource.gallery);
     if (picked != null) {
       setState(() {
         _pickedImageFile = File(picked.path);
       });
-      _showImageConfirmDialog();
+      _showImageConfirmDialog(isHeader: isHeader);
     }
   }
 
-  void _showImageConfirmDialog() {
+  void _showImageConfirmDialog({required bool isHeader}) {
     showDialog(
       context: context,
       builder: (context) {
         return AlertDialog(
           backgroundColor: Colors.grey[900],
-          title: const Text('이미지 업로드', style: TextStyle(color: Colors.white)),
+          title: Text(
+            isHeader ? '헤더 이미지 업로드' : '프로필 이미지 업로드',
+            style: const TextStyle(color: Colors.white),
+          ),
           content: _pickedImageFile != null
               ? Image.file(_pickedImageFile!, height: 120)
               : const SizedBox.shrink(),
@@ -88,7 +96,7 @@ class _UserProfileEditPageState extends State<UserProfileEditPage> {
               child: const Text('취소', style: TextStyle(color: Colors.grey)),
             ),
             TextButton(
-              onPressed: () => _uploadProfileImage("header"),
+              onPressed: () => _uploadImage(isHeader: isHeader),
               child: const Text(
                 'OK',
                 style: TextStyle(color: Colors.blueAccent),
@@ -100,13 +108,14 @@ class _UserProfileEditPageState extends State<UserProfileEditPage> {
     );
   }
 
-  Future<void> _uploadProfileImage(String usedFor) async {
+  Future<void> _uploadImage({required bool isHeader}) async {
     if (_pickedImageFile == null) return;
     setState(() {
       _isUploading = true;
     });
     try {
       final mediaService = MediaApiService();
+      final usedFor = isHeader ? "header" : "profile";
       final img_handle = await mediaService.uploadMultipleFiles(
         [_pickedImageFile!],
         "profile",
@@ -120,14 +129,23 @@ class _UserProfileEditPageState extends State<UserProfileEditPage> {
       );
       if (img_handle.isNotEmpty) {
         setState(() {
-          _profileImgHandle = img_handle[0];
-          _profileImg = img_url; // url만 저장!
+          if (isHeader) {
+            _headerImgHandle = img_handle[0];
+            _headerImg = img_url;
+          } else {
+            _profileImgHandle = img_handle[0];
+            _profileImg = img_url;
+          }
           _pickedImageFile = null;
         });
         Navigator.of(context).pop();
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('프로필 이미지가 업로드되었습니다.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              isHeader ? '헤더 이미지가 업로드되었습니다.' : '프로필 이미지가 업로드되었습니다.',
+            ),
+          ),
+        );
       }
     } catch (e) {
       ScaffoldMessenger.of(
@@ -167,7 +185,7 @@ class _UserProfileEditPageState extends State<UserProfileEditPage> {
         backgroundColor: Colors.black,
         elevation: 0,
         leading: TextButton(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () => Navigator.of(context).pop(false), // 취소 시 false 반환
           child: const Text(
             'Cancel',
             style: TextStyle(color: Colors.white, fontSize: 16),
@@ -183,13 +201,13 @@ class _UserProfileEditPageState extends State<UserProfileEditPage> {
             onPressed: () async {
               try {
                 await GraphQLService().updateProfile(
-                  headerImg: _profileImgHandle, // 업로드 후 받은 hash 또는 url
-                  profileImg: _profileImgHandle, // 필요시 분리
+                  profileImgHandle: _profileImgHandle,
+                  headerImgHandle: _headerImgHandle,
                   nickname: _nicknameController.text,
                   userId: _userIdController.text,
                   bio: _bioController.text,
                 );
-                Navigator.of(context).pop();
+                Navigator.of(context).pop(true); // 저장 성공을 알림
                 ScaffoldMessenger.of(
                   context,
                 ).showSnackBar(const SnackBar(content: Text('프로필이 저장되었습니다.')));
@@ -197,6 +215,7 @@ class _UserProfileEditPageState extends State<UserProfileEditPage> {
                 ScaffoldMessenger.of(
                   context,
                 ).showSnackBar(SnackBar(content: Text('저장 실패: $e')));
+                Navigator.of(context).pop(false); // 저장 실패 시 false 반환
               }
             },
             child: const Text(
@@ -209,88 +228,126 @@ class _UserProfileEditPageState extends State<UserProfileEditPage> {
       body: ListView(
         padding: EdgeInsets.zero,
         children: [
-          Container(
-            height: 160,
-            color: Colors.grey[900],
-            child: Stack(
-              children: [
-                Center(
-                  child: GestureDetector(
-                    onTap: _pickImage,
-                    child: CircleAvatar(
-                      radius: 44,
-                      backgroundColor: Colors.black,
-                      backgroundImage: _pickedImageFile != null
-                          ? FileImage(_pickedImageFile!)
-                          : (_profileImg != null && _profileImg!.isNotEmpty
-                                    ? CachedNetworkImageProvider(_profileImg!)
-                                    : null)
-                                as ImageProvider<Object>?,
-                      child:
-                          (_profileImg == null || _profileImg!.isEmpty) &&
-                              _pickedImageFile == null
-                          ? const Icon(
-                              Icons.camera_alt,
+          GestureDetector(
+            onTap: () => _pickImage(isHeader: true),
+            child: Container(
+              height: 160,
+              decoration: BoxDecoration(
+                color: Colors.grey[900],
+                image: _headerImg != null && _headerImg!.isNotEmpty
+                    ? DecorationImage(
+                        image: CachedNetworkImageProvider(_headerImg!),
+                        fit: BoxFit.cover,
+                      )
+                    : null,
+              ),
+              child: Stack(
+                children: [
+                  // 헤더 이미지가 없을 때 표시할 아이콘
+                  if (_headerImg == null || _headerImg!.isEmpty)
+                    const Center(
+                      child: Icon(
+                        Icons.add_photo_alternate,
+                        color: Colors.white54,
+                        size: 48,
+                      ),
+                    ),
+                  // 프로필 이미지 (중앙)
+                  Center(
+                    child: GestureDetector(
+                      onTap: () => _pickImage(isHeader: false),
+                      child: CircleAvatar(
+                        radius: 44,
+                        backgroundColor: Colors.black,
+                        backgroundImage: _pickedImageFile != null
+                            ? FileImage(_pickedImageFile!)
+                            : (_profileImg != null && _profileImg!.isNotEmpty
+                                      ? CachedNetworkImageProvider(_profileImg!)
+                                      : null)
+                                  as ImageProvider<Object>?,
+                        child:
+                            (_profileImg == null || _profileImg!.isEmpty) &&
+                                _pickedImageFile == null
+                            ? const Icon(
+                                Icons.camera_alt,
+                                color: Colors.white,
+                                size: 44,
+                              )
+                            : null,
+                      ),
+                    ),
+                  ),
+                  // 프로필 이미지 편집 버튼
+                  Positioned(
+                    left: 32,
+                    top: 32,
+                    child: GestureDetector(
+                      onTap: () => _pickImage(isHeader: false),
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: Colors.black.withOpacity(0.7),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.add_a_photo,
+                          color: Colors.white,
+                          size: 20,
+                        ),
+                      ),
+                    ),
+                  ),
+                  // 헤더 이미지 편집 버튼
+                  Positioned(
+                    right: 16,
+                    top: 16,
+                    child: GestureDetector(
+                      onTap: () => _pickImage(isHeader: true),
+                      child: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withOpacity(0.7),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.photo_camera,
                               color: Colors.white,
-                              size: 44,
-                            )
-                          : null,
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 32,
-                  top: 32,
-                  child: GestureDetector(
-                    onTap: _pickImage,
-                    child: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.7),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.add_a_photo,
-                        color: Colors.white,
-                        size: 20,
+                              size: 16,
+                            ),
+                            SizedBox(width: 4),
+                            Text(
+                              'Header',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-                if (_isUploading)
-                  const Center(
-                    child: CircularProgressIndicator(color: Colors.blueAccent),
-                  ),
-              ],
+                  if (_isUploading)
+                    const Center(
+                      child: CircularProgressIndicator(
+                        color: Colors.blueAccent,
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 16),
           _buildEditField('닉네임', _nicknameController, hint: '닉네임을 입력하세요'),
           _buildEditField('User ID', _userIdController, hint: '아이디를 입력하세요'),
-          _buildEditField('Name', _nameController),
           _buildEditField(
             'Bio',
             _bioController,
             hint: 'Add a bio to your profile',
-          ),
-          _buildEditField(
-            'Location',
-            _locationController,
-            hint: 'Add your location',
-          ),
-          _buildEditField(
-            'Website',
-            _websiteController,
-            hint: 'Add your website',
-          ),
-          _buildBirthDateField(),
-          const Divider(color: Colors.grey, height: 32),
-          _buildListTile('Edit professional profile'),
-          _buildListTile('Edit expanded bio'),
-          _buildListTile(
-            'Tips',
-            trailing: const Text('Off', style: TextStyle(color: Colors.grey)),
           ),
         ],
       ),
