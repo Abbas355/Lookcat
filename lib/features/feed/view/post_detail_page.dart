@@ -208,7 +208,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                   ),
                   decoration: InputDecoration(
                     hintText: _mainPost != null
-                        ? '${_mainPost!.username}님에게 답글'
+                        ? '${_mainPost!.nickname}님에게 답글'
                         : '답글 작성',
                     hintStyle: TextStyle(
                       color: Colors.grey[500],
@@ -364,7 +364,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
   Widget _buildBreadcrumb() {
     if (_ancestorChain.isEmpty) return const SizedBox.shrink();
-    final labels = _ancestorChain.map((p) => p.username).toList();
+    final labels = _ancestorChain.map((p) => p.nickname).toList();
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: SingleChildScrollView(

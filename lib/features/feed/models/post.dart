@@ -1,7 +1,7 @@
 class Post {
   final String postID;
   final String? parentID;
-  final String username;
+  final String nickname;
   final String userHandle;
   final String? profileImg;
   final String content;
@@ -19,7 +19,7 @@ class Post {
   Post({
     required this.postID,
     this.parentID, // 댓글인 경우에만 값이 있음
-    required this.username,
+    required this.nickname,
     required this.userHandle,
     this.profileImg,
     required this.content,
@@ -68,7 +68,7 @@ class Post {
     return Post(
       postID: json['postID'] ?? json['hash'] ?? '',
       parentID: json['parentID'], // 댓글인 경우에만 값이 있음
-      username: json['username'] ?? '',
+      nickname: json['nickname'] ?? '',
       userHandle: json['userHandle'] ?? '',
       profileImg: json['profileImg'] ?? '',
       content: json['content'] ?? '',
@@ -87,7 +87,7 @@ class Post {
     return {
       'postID': postID,
       'parentID': parentID,
-      'username': username,
+      'nickname': nickname,
       'userHandle': userHandle,
       'profileImg': profileImg,
       'content': content,

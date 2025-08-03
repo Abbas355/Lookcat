@@ -128,6 +128,7 @@ class GraphQLService {
         postID
         parentID
         userHandle
+        nickname
         content
         media {
           hash
@@ -184,6 +185,7 @@ class GraphQLService {
         postID
         parentID
         userHandle
+        nickname
         content
         media {
           hash
@@ -230,6 +232,7 @@ class GraphQLService {
         postID
         parentID  
         userHandle
+        nickname
         type
         content
         media {
@@ -333,6 +336,7 @@ class GraphQLService {
         postID
         parentID
         userHandle
+        nickname
         type
         content
         media {

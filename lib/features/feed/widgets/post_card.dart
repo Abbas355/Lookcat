@@ -318,7 +318,7 @@ class _PostCardState extends State<PostCard> {
                 style: DefaultTextStyle.of(context).style,
                 children: [
                   TextSpan(
-                    text: widget.post.username,
+                    text: widget.post.nickname,
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: widget.type == PostType.reply ? 14 : 15,
