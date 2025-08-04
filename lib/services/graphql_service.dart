@@ -214,6 +214,17 @@ class GraphQLService {
       final data = result.data?['getPostById'];
       if (data == null) return null;
 
+      // 단일 포스트에 대해 사용자 프로필 이미지 가져오기
+      String? profileImg;
+
+      // userHandle이 있으면 해당 사용자의 profileImg 조회 (캐싱 사용)
+      if (data['userHandle'] != null && data['userHandle'].isNotEmpty) {
+        profileImg = await _getProfileImage(data['userHandle']);
+      }
+
+      // Post JSON에 profileImg 추가
+      data['profileImg'] = profileImg;
+
       return Post.fromJson(data);
     } catch (e, stack) {
       print('GraphQL ERROR: $e');

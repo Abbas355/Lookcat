@@ -114,6 +114,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
 
       try {
         final post = await _graphqlService.fetchPost(postID: currentID);
+        print("@@@@ ${post?.profileImg}");
         if (post == null) break;
         _postCache[currentID] = post;
         chain.insert(0, post);
