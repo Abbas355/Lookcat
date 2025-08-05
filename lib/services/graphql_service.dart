@@ -129,7 +129,9 @@ class GraphQLService {
         parentID
         userHandle
         nickname
+        profileImg
         content
+        type
         media {
           hash
           url
@@ -137,6 +139,13 @@ class GraphQLService {
           thumbnailUrl
           duration
         }
+        likes
+        comments
+        shares
+        views
+        timestamp
+        isLiked
+        isRetweeted
       }
     }
   ''';
@@ -155,20 +164,8 @@ class GraphQLService {
       }
       final List<dynamic> data = result.data?['getPost'] ?? [];
 
-      // 각 포스트에 대해 사용자 프로필 이미지 가져오기
-      List<Post> posts = [];
-      for (var json in data) {
-        String? profileImg;
-
-        // userHandle이 있으면 해당 사용자의 profileImg 조회 (캐싱 사용)
-        if (json['userHandle'] != null && json['userHandle'].isNotEmpty) {
-          profileImg = await _getProfileImage(json['userHandle']);
-        }
-
-        // Post JSON에 profileImg 추가
-        json['profileImg'] = profileImg;
-        posts.add(Post.fromJson(json));
-      }
+      // 이제 GraphQL에서 직접 profileImg를 받아오므로 후처리 불필요
+      List<Post> posts = data.map((json) => Post.fromJson(json)).toList();
 
       return posts;
     } catch (e, stack) {
@@ -186,7 +183,9 @@ class GraphQLService {
         parentID
         userHandle
         nickname
+        profileImg
         content
+        type
         media {
           hash
           url
@@ -194,6 +193,13 @@ class GraphQLService {
           thumbnailUrl
           duration
         }
+        likes
+        comments
+        shares
+        views
+        timestamp
+        isLiked
+        isRetweeted
       }
     }
   ''';
@@ -214,17 +220,7 @@ class GraphQLService {
       final data = result.data?['getPostById'];
       if (data == null) return null;
 
-      // 단일 포스트에 대해 사용자 프로필 이미지 가져오기
-      String? profileImg;
-
-      // userHandle이 있으면 해당 사용자의 profileImg 조회 (캐싱 사용)
-      if (data['userHandle'] != null && data['userHandle'].isNotEmpty) {
-        profileImg = await _getProfileImage(data['userHandle']);
-      }
-
-      // Post JSON에 profileImg 추가
-      data['profileImg'] = profileImg;
-
+      // 이제 GraphQL에서 직접 profileImg를 받아오므로 후처리 불필요
       return Post.fromJson(data);
     } catch (e, stack) {
       print('GraphQL ERROR: $e');
@@ -244,6 +240,7 @@ class GraphQLService {
         parentID  
         userHandle
         nickname
+        profileImg
         type
         content
         media {
@@ -253,6 +250,13 @@ class GraphQLService {
           thumbnailUrl
           duration
         }
+        likes
+        comments
+        shares
+        views
+        timestamp
+        isLiked
+        isRetweeted
       }
     }
   ''';
@@ -271,20 +275,8 @@ class GraphQLService {
       }
       final List<dynamic> data = result.data?['getUserPosts'] ?? [];
 
-      // 각 포스트에 대해 사용자 프로필 이미지 가져오기
-      List<Post> posts = [];
-      for (var json in data) {
-        String? profileImg;
-
-        // userHandle이 있으면 해당 사용자의 profileImg 조회 (캐싱 사용)
-        if (json['userHandle'] != null && json['userHandle'].isNotEmpty) {
-          profileImg = await _getProfileImage(json['userHandle']);
-        }
-
-        // Post JSON에 profileImg 추가
-        json['profileImg'] = profileImg;
-        posts.add(Post.fromJson(json));
-      }
+      // 이제 GraphQL에서 직접 profileImg를 받아오므로 후처리 불필요
+      List<Post> posts = data.map((json) => Post.fromJson(json)).toList();
 
       return posts;
     } catch (e, stack) {
@@ -301,9 +293,14 @@ class GraphQLService {
     const String query = r'''
     query getCatPosts($catHandle: String!, $count: Int) {
       getCatPosts(catHandle: $catHandle, count: $count) {
+        postID
+        parentID
         hash
         userHandle
+        nickname
+        profileImg
         content
+        type
         media {
           hash
           url
@@ -311,6 +308,13 @@ class GraphQLService {
           thumbnailUrl
           duration
         }
+        likes
+        comments
+        shares
+        views
+        timestamp
+        isLiked
+        isRetweeted
       }
     }
   ''';
@@ -348,6 +352,7 @@ class GraphQLService {
         parentID
         userHandle
         nickname
+        profileImg
         type
         content
         media {
@@ -357,6 +362,13 @@ class GraphQLService {
           thumbnailUrl
           duration
         }
+        likes
+        comments
+        shares
+        views
+        timestamp
+        isLiked
+        isRetweeted
       }
     }
   ''';
@@ -378,20 +390,8 @@ class GraphQLService {
       final List<dynamic> data = result.data?['getComments'] ?? [];
       print('Fetched ${data.length} comments for parentID: $parentID');
 
-      // 각 댓글에 대해 사용자 프로필 이미지 가져오기
-      List<Post> posts = [];
-      for (var json in data) {
-        String? profileImg;
-
-        // userHandle이 있으면 해당 사용자의 profileImg 조회 (캐싱 사용)
-        if (json['userHandle'] != null && json['userHandle'].isNotEmpty) {
-          profileImg = await _getProfileImage(json['userHandle']);
-        }
-
-        // Post JSON에 profileImg 추가
-        json['profileImg'] = profileImg;
-        posts.add(Post.fromJson(json));
-      }
+      // 이제 GraphQL에서 직접 profileImg를 받아오므로 후처리 불필요
+      List<Post> posts = data.map((json) => Post.fromJson(json)).toList();
 
       return posts;
     } catch (e, stack) {

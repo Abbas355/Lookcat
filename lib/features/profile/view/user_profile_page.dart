@@ -857,9 +857,13 @@ class _UserProfilePageState extends State<UserProfilePage>
             post: _posts[index],
             backgroundColor: Colors.white,
             onLike: (id) {},
-            onComment: (id) {},
+            onComment: (id) => _handleComment(id),
             onRetweet: (id) {},
             onShare: (id) {},
+            onCommentCountChanged: (postId, newCount) {
+              // 다른 PostCard들도 같은 포스트면 업데이트
+              _syncCommentCount(postId, newCount);
+            },
             onProfileTap: () {
               // 내 프로필 페이지에서 프로필 클릭 시 새로고침
               _refreshProfile();
@@ -883,6 +887,23 @@ class _UserProfilePageState extends State<UserProfilePage>
     // 데이터 다시 로드
     _loadUserPosts();
     _loadUserProfile();
+  }
+
+  void _handleComment(String postId) {
+    // 댓글 작성 페이지로 이동하거나 다이얼로그 표시
+    print('댓글 작성: $postId');
+    // TODO: 실제 댓글 작성 로직 구현
+  }
+
+  void _syncCommentCount(String postId, int newCount) {
+    // 같은 포스트 ID를 가진 다른 PostCard들의 댓글 수도 동기화
+    setState(() {
+      for (var post in _posts) {
+        if (post.postID == postId) {
+          post.comments = newCount;
+        }
+      }
+    });
   }
 
   Widget _buildEmptyTab(String message) {

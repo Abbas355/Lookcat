@@ -15,6 +15,7 @@ class PostCard extends StatefulWidget {
   final Function(String) onShare;
   final Function(String)? onDelete; // 삭제 콜백 추가
   final Function(String)? onReport; // 신고 콜백 추가
+  final Function(String, int)? onCommentCountChanged; // 댓글 수 변경 콜백
   final Color? backgroundColor;
   final VoidCallback? onProfileTap;
   final PostType type; // flutter_twitter_clone의 TweetType과 유사
@@ -29,6 +30,7 @@ class PostCard extends StatefulWidget {
     required this.onShare,
     this.onDelete,
     this.onReport,
+    this.onCommentCountChanged,
     this.backgroundColor,
     this.onProfileTap,
     this.type = PostType.post, // 기본값은 일반 포스트
@@ -164,6 +166,22 @@ class _PostCardState extends State<PostCard> {
         settings: const RouteSettings(name: '/profile'),
       ),
     );
+  }
+
+  void _handleCommentTap() {
+    // Optimistic Update: 즉시 댓글 수 증가
+    setState(() {
+      widget.post.comments += 1;
+    });
+
+    // 부모 위젯에 변경 사항 알림
+    widget.onCommentCountChanged?.call(
+      widget.post.postID,
+      widget.post.comments,
+    );
+
+    // 기존 댓글 콜백 호출
+    widget.onComment(widget.post.postID);
   }
 
   @override
@@ -641,7 +659,7 @@ class _PostCardState extends State<PostCard> {
           context: context,
           icon: Icons.chat_bubble_outline,
           label: _formatCount(widget.post.comments),
-          onTap: () => widget.onComment(widget.post.postID),
+          onTap: () => _handleCommentTap(),
           color: secondaryTextColor,
           iconSize: iconSize,
           fontSize: fontSize,

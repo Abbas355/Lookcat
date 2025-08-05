@@ -8,11 +8,12 @@ class Post {
   final String type;
   final List<PostMedia>? media;
   int likes;
-  final int comments;
+  int comments; // final 제거 - 댓글 수 실시간 업데이트를 위해
   final int shares;
   final int views;
   final DateTime timestamp;
   bool isLiked;
+  bool isRetweeted; // 내가 리트윗했는지 여부
   // replyKeyList 제거 - 단방향 참조로 변경
   // comments 필드는 캐시된 댓글 개수 (성능 최적화용)
 
@@ -31,6 +32,7 @@ class Post {
     required this.views,
     required this.timestamp,
     required this.isLiked,
+    required this.isRetweeted,
   });
 
   // 댓글인지 확인하는 getter
@@ -80,6 +82,7 @@ class Post {
       views: json['views'] ?? 0,
       timestamp: DateTime.tryParse(json['timestamp'] ?? '') ?? DateTime.now(),
       isLiked: json['isLiked'] ?? false,
+      isRetweeted: json['isRetweeted'] ?? false,
     );
   }
 
@@ -99,6 +102,7 @@ class Post {
       'views': views,
       'timestamp': timestamp.toIso8601String(),
       'isLiked': isLiked,
+      'isRetweeted': isRetweeted,
     };
   }
 }
