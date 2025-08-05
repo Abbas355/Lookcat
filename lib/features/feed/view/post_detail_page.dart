@@ -316,43 +316,190 @@ class _PostDetailPageState extends State<PostDetailPage> {
     // optional: scrollToReplyId 처리하거나.. 필요하면 추가
   }
 
-  void _handlePostLike(String postId) {
-    print('Post like: $postId');
+  // 메인 포스트 좋아요 처리
+  Future<void> _handlePostLike(String postId) async {
+    if (_mainPost == null) return;
+
+    try {
+      // 낙관적 업데이트
+      setState(() {
+        _mainPost!.isLiked = !_mainPost!.isLiked;
+        _mainPost!.likes += _mainPost!.isLiked ? 1 : -1;
+      });
+
+      // 서버 API 호출
+      if (_mainPost!.isLiked) {
+        await _graphqlService.likePost(postID: postId);
+      } else {
+        await _graphqlService.unlikePost(postID: postId);
+      }
+    } catch (e) {
+      // 실패 시 롤백
+      setState(() {
+        _mainPost!.isLiked = !_mainPost!.isLiked;
+        _mainPost!.likes += _mainPost!.isLiked ? 1 : -1;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('좋아요 처리에 실패했습니다: ${e.toString()}'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   void _handlePostComment(String postId) {
     _replyFocusNode.requestFocus();
   }
 
-  void _handlePostRetweet(String postId) {
-    print('Post retweet: $postId');
+  // 메인 포스트 리트윗 처리
+  Future<void> _handlePostRetweet(String postId) async {
+    if (_mainPost == null) return;
+
+    try {
+      // 낙관적 업데이트
+      setState(() {
+        _mainPost!.isRetweeted = !_mainPost!.isRetweeted;
+        _mainPost!.shares += _mainPost!.isRetweeted ? 1 : -1;
+      });
+
+      // 서버 API 호출
+      if (_mainPost!.isRetweeted) {
+        await _graphqlService.repostPost(postID: postId);
+      } else {
+        await _graphqlService.unrepostPost(postID: postId);
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_mainPost!.isRetweeted ? '리트윗했습니다!' : '리트윗을 취소했습니다!'),
+          backgroundColor: const Color(0xFF87E419),
+        ),
+      );
+    } catch (e) {
+      // 실패 시 롤백
+      setState(() {
+        _mainPost!.isRetweeted = !_mainPost!.isRetweeted;
+        _mainPost!.shares += _mainPost!.isRetweeted ? 1 : -1;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('리트윗 처리에 실패했습니다: ${e.toString()}'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   void _handlePostShare(String postId) {
-    print('Post share: $postId');
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('공유 기능은 준비 중입니다.'),
+        backgroundColor: Color(0xFF87E419),
+      ),
+    );
   }
 
-  void _handleReplyLike(String replyId) {
-    setState(() {
+  // 댓글 좋아요 처리
+  Future<void> _handleReplyLike(String replyId) async {
+    try {
+      final idx = _replies.indexWhere((r) => r.postID == replyId);
+      if (idx == -1) return;
+
+      final reply = _replies[idx];
+
+      // 낙관적 업데이트
+      setState(() {
+        reply.isLiked = !reply.isLiked;
+        reply.likes += reply.isLiked ? 1 : -1;
+      });
+
+      // 서버 API 호출
+      if (reply.isLiked) {
+        await _graphqlService.likePost(postID: replyId);
+      } else {
+        await _graphqlService.unlikePost(postID: replyId);
+      }
+    } catch (e) {
+      // 실패 시 롤백
       final idx = _replies.indexWhere((r) => r.postID == replyId);
       if (idx != -1) {
         final reply = _replies[idx];
-        reply.isLiked = !reply.isLiked;
-        reply.likes += reply.isLiked ? 1 : -1;
+        setState(() {
+          reply.isLiked = !reply.isLiked;
+          reply.likes += reply.isLiked ? 1 : -1;
+        });
       }
-    });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('좋아요 처리에 실패했습니다: ${e.toString()}'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   void _handleReplyComment(String replyId) {
     _replyFocusNode.requestFocus();
   }
 
-  void _handleReplyRetweet(String replyId) {
-    print('Reply retweet: $replyId');
+  // 댓글 리트윗 처리
+  Future<void> _handleReplyRetweet(String replyId) async {
+    try {
+      final idx = _replies.indexWhere((r) => r.postID == replyId);
+      if (idx == -1) return;
+
+      final reply = _replies[idx];
+
+      // 낙관적 업데이트
+      setState(() {
+        reply.isRetweeted = !reply.isRetweeted;
+        reply.shares += reply.isRetweeted ? 1 : -1;
+      });
+
+      // 서버 API 호출
+      if (reply.isRetweeted) {
+        await _graphqlService.repostPost(postID: replyId);
+      } else {
+        await _graphqlService.unrepostPost(postID: replyId);
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(reply.isRetweeted ? '리트윗했습니다!' : '리트윗을 취소했습니다!'),
+          backgroundColor: const Color(0xFF87E419),
+        ),
+      );
+    } catch (e) {
+      // 실패 시 롤백
+      final idx = _replies.indexWhere((r) => r.postID == replyId);
+      if (idx != -1) {
+        final reply = _replies[idx];
+        setState(() {
+          reply.isRetweeted = !reply.isRetweeted;
+          reply.shares += reply.isRetweeted ? 1 : -1;
+        });
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('리트윗 처리에 실패했습니다: ${e.toString()}'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   void _handleReplyShare(String replyId) {
-    print('Reply share: $replyId');
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('공유 기능은 준비 중입니다.'),
+        backgroundColor: Color(0xFF87E419),
+      ),
+    );
   }
 
   void _handlePostDelete(String postId) {

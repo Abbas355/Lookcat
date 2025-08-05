@@ -9,7 +9,7 @@ class Post {
   final List<PostMedia>? media;
   int likes;
   int comments; // final 제거 - 댓글 수 실시간 업데이트를 위해
-  final int shares;
+  int shares; // final 제거 - 리트윗 수 실시간 업데이트를 위해
   final int views;
   final DateTime timestamp;
   bool isLiked;

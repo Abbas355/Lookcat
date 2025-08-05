@@ -666,10 +666,12 @@ class _PostCardState extends State<PostCard> {
         ),
         _buildActionButton(
           context: context,
-          icon: Icons.repeat,
+          icon: widget.post.isRetweeted ? Icons.repeat : Icons.repeat,
           label: _formatCount(widget.post.shares),
           onTap: () => widget.onRetweet(widget.post.postID),
-          color: secondaryTextColor,
+          color: widget.post.isRetweeted
+              ? const Color(0xFF87E419)
+              : secondaryTextColor,
           iconSize: iconSize,
           fontSize: fontSize,
         ),

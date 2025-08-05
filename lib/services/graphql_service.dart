@@ -653,4 +653,126 @@ class GraphQLService {
       rethrow;
     }
   }
+
+  // ========== 인터랙션 관련 Mutations ==========
+
+  // 포스트 좋아요
+  Future<bool> likePost({required String postID}) async {
+    const String mutation = r'''
+      mutation LikePost($postID: String!) {
+        likePost(postID: $postID)
+      }
+    ''';
+
+    final options = MutationOptions(
+      document: gql(mutation),
+      variables: {'postID': postID},
+    );
+
+    try {
+      final client = await getClient();
+      final result = await client.mutate(options);
+
+      if (result.hasException) {
+        print('좋아요 실패: ${result.exception}');
+        throw Exception(result.exception.toString());
+      }
+
+      return result.data?['likePost'] as bool? ?? false;
+    } catch (e, stack) {
+      print('GraphQL ERROR in likePost: $e');
+      print('STACK: $stack');
+      rethrow;
+    }
+  }
+
+  // 포스트 좋아요 취소
+  Future<bool> unlikePost({required String postID}) async {
+    const String mutation = r'''
+      mutation UnlikePost($postID: String!) {
+        unlikePost(postID: $postID)
+      }
+    ''';
+
+    final options = MutationOptions(
+      document: gql(mutation),
+      variables: {'postID': postID},
+    );
+
+    try {
+      final client = await getClient();
+      final result = await client.mutate(options);
+
+      if (result.hasException) {
+        print('좋아요 취소 실패: ${result.exception}');
+        throw Exception(result.exception.toString());
+      }
+
+      return result.data?['unlikePost'] as bool? ?? false;
+    } catch (e, stack) {
+      print('GraphQL ERROR in unlikePost: $e');
+      print('STACK: $stack');
+      rethrow;
+    }
+  }
+
+  // 포스트 리트윗
+  Future<bool> repostPost({required String postID}) async {
+    const String mutation = r'''
+      mutation RepostPost($postID: String!) {
+        repostPost(postID: $postID)
+      }
+    ''';
+
+    final options = MutationOptions(
+      document: gql(mutation),
+      variables: {'postID': postID},
+    );
+
+    try {
+      final client = await getClient();
+      final result = await client.mutate(options);
+
+      if (result.hasException) {
+        print('리트윗 실패: ${result.exception}');
+        throw Exception(result.exception.toString());
+      }
+
+      return result.data?['repostPost'] as bool? ?? false;
+    } catch (e, stack) {
+      print('GraphQL ERROR in repostPost: $e');
+      print('STACK: $stack');
+      rethrow;
+    }
+  }
+
+  // 포스트 리트윗 취소
+  Future<bool> unrepostPost({required String postID}) async {
+    const String mutation = r'''
+      mutation UnrepostPost($postID: String!) {
+        unrepostPost(postID: $postID)
+      }
+    ''';
+
+    final options = MutationOptions(
+      document: gql(mutation),
+      variables: {'postID': postID},
+    );
+
+    try {
+      final client = await getClient();
+      final result = await client.mutate(options);
+
+      if (result.hasException) {
+        print('리트윗 취소 실패: ${result.exception}');
+        throw Exception(result.exception.toString());
+      }
+
+      return result.data?['unrepostPost'] as bool? ?? false;
+    } catch (e, stack) {
+      print('GraphQL ERROR in unrepostPost: $e');
+      print('STACK: $stack');
+      rethrow;
+    }
+  }
 }

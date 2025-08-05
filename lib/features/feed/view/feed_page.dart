@@ -15,6 +15,7 @@ class FeedPage extends StatefulWidget {
 class _FeedPageState extends State<FeedPage> {
   final List<Post> _posts = [];
   bool _isLoading = false;
+  final GraphQLService _graphqlService = GraphQLService();
 
   @override
   void initState() {
@@ -28,7 +29,7 @@ class _FeedPageState extends State<FeedPage> {
     });
     print('Loading posts...');
     try {
-      final posts = await GraphQLService().fetchPosts(count: 10);
+      final posts = await _graphqlService.fetchPosts(count: 10);
       setState(() {
         _posts
           ..clear()
@@ -42,6 +43,87 @@ class _FeedPageState extends State<FeedPage> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('피드 불러오기에 실패했습니다.')));
+    }
+  }
+
+  // 좋아요 처리 메서드
+  Future<void> _handleLike(String postId) async {
+    try {
+      final post = _posts.firstWhere((p) => p.postID == postId);
+
+      // 낙관적 업데이트 (UI 즉시 반영)
+      setState(() {
+        post.isLiked = !post.isLiked;
+        post.likes += post.isLiked ? 1 : -1;
+      });
+
+      // 서버 API 호출
+      if (post.isLiked) {
+        await _graphqlService.likePost(postID: postId);
+      } else {
+        await _graphqlService.unlikePost(postID: postId);
+      }
+
+      print('${post.isLiked ? "좋아요" : "좋아요 취소"} 성공: $postId');
+    } catch (e) {
+      // 실패 시 롤백
+      final post = _posts.firstWhere((p) => p.postID == postId);
+      setState(() {
+        post.isLiked = !post.isLiked;
+        post.likes += post.isLiked ? 1 : -1;
+      });
+
+      print('좋아요 처리 실패: $e');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('좋아요 처리에 실패했습니다: ${e.toString()}'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  // 리트윗 처리 메서드
+  Future<void> _handleRetweet(String postId) async {
+    try {
+      final post = _posts.firstWhere((p) => p.postID == postId);
+
+      // 낙관적 업데이트 (UI 즉시 반영)
+      setState(() {
+        post.isRetweeted = !post.isRetweeted;
+        post.shares += post.isRetweeted ? 1 : -1;
+      });
+
+      // 서버 API 호출
+      if (post.isRetweeted) {
+        await _graphqlService.repostPost(postID: postId);
+      } else {
+        await _graphqlService.unrepostPost(postID: postId);
+      }
+
+      print('${post.isRetweeted ? "리트윗" : "리트윗 취소"} 성공: $postId');
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(post.isRetweeted ? '리트윗했습니다!' : '리트윗을 취소했습니다!'),
+          backgroundColor: const Color(0xFF87E419),
+        ),
+      );
+    } catch (e) {
+      // 실패 시 롤백
+      final post = _posts.firstWhere((p) => p.postID == postId);
+      setState(() {
+        post.isRetweeted = !post.isRetweeted;
+        post.shares += post.isRetweeted ? 1 : -1;
+      });
+
+      print('리트윗 처리 실패: $e');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('리트윗 처리에 실패했습니다: ${e.toString()}'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
@@ -97,13 +179,7 @@ class _FeedPageState extends State<FeedPage> {
                   return PostCard(
                     post: _posts[index],
                     onLike: (postId) {
-                      setState(() {
-                        final post = _posts.firstWhere(
-                          (p) => p.postID == postId,
-                        );
-                        post.isLiked = !post.isLiked;
-                        post.likes += post.isLiked ? 1 : -1;
-                      });
+                      _handleLike(postId);
                     },
                     onComment: (postId) {
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -114,12 +190,7 @@ class _FeedPageState extends State<FeedPage> {
                       );
                     },
                     onRetweet: (postId) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('리트윗 기능은 준비 중입니다.'),
-                          backgroundColor: Color(0xFF87E419),
-                        ),
-                      );
+                      _handleRetweet(postId);
                     },
                     onShare: (postId) {
                       ScaffoldMessenger.of(context).showSnackBar(
