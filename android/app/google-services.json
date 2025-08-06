@@ -1,0 +1,29 @@
+{
+    "project_info": {
+      "project_number": "740514777498",
+      "project_id": "lookcat-notifications",
+      "storage_bucket": "lookcat-notifications.firebasestorage.app"
+    },
+    "client": [
+      {
+        "client_info": {
+          "mobilesdk_app_id": "1:740514777498:android:47fc4ae155a4a8c9be1223",
+          "android_client_info": {
+            "package_name": "com.lookcat"
+          }
+        },
+        "oauth_client": [],
+        "api_key": [
+          {
+            "current_key": "AIzaSyBX_QGCPsQ8jAqkLfw_rJvCxFpVne22k_Q"
+          }
+        ],
+        "services": {
+          "appinvite_service": {
+            "other_platform_oauth_client": []
+          }
+        }
+      }
+    ],
+    "configuration_version": "1"
+  }

@@ -1,7 +1,154 @@
 import 'package:flutter/material.dart';
+import 'package:graphql_flutter/graphql_flutter.dart';
+import '../models/notification_model.dart';
+import '../services/notification_service.dart';
+import '../widgets/notification_item.dart';
 
-class NotificationPage extends StatelessWidget {
+class NotificationPage extends StatefulWidget {
   const NotificationPage({super.key});
+
+  @override
+  State<NotificationPage> createState() => _NotificationPageState();
+}
+
+class _NotificationPageState extends State<NotificationPage> {
+  late NotificationService _notificationService;
+  List<NotificationModel> _notifications = [];
+  bool _isLoading = true;
+  bool _hasError = false;
+  String _errorMessage = '';
+  int _unreadCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeService();
+    _loadNotifications();
+    _loadUnreadCount();
+  }
+
+  void _initializeService() {
+    final client = GraphQLProvider.of(context).value;
+    _notificationService = NotificationService(client);
+  }
+
+  Future<void> _loadNotifications() async {
+    try {
+      setState(() {
+        _isLoading = true;
+        _hasError = false;
+      });
+
+      final connection = await _notificationService.getNotifications();
+
+      setState(() {
+        _notifications = connection.notifications;
+        _isLoading = false;
+      });
+    } catch (e) {
+      setState(() {
+        _hasError = true;
+        _errorMessage = e.toString();
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _loadUnreadCount() async {
+    try {
+      final count = await _notificationService.getUnreadCount();
+      setState(() {
+        _unreadCount = count;
+      });
+    } catch (e) {
+      // 읽지 않은 개수 로드 실패는 무시
+      print('Failed to load unread count: $e');
+    }
+  }
+
+  Future<void> _markNotificationAsRead(String notificationId) async {
+    try {
+      await _notificationService.markNotificationAsRead(notificationId);
+
+      // 로컬 상태 업데이트
+      setState(() {
+        final index = _notifications.indexWhere((n) => n.id == notificationId);
+        if (index != -1) {
+          _notifications[index] = NotificationModel(
+            id: _notifications[index].id,
+            recipientHandle: _notifications[index].recipientHandle,
+            senderHandle: _notifications[index].senderHandle,
+            postId: _notifications[index].postId,
+            type: _notifications[index].type,
+            message: _notifications[index].message,
+            isRead: true,
+            createdAt: _notifications[index].createdAt,
+            updatedAt: _notifications[index].updatedAt,
+          );
+        }
+      });
+
+      // 읽지 않은 개수 다시 로드
+      await _loadUnreadCount();
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('알림 읽음 처리에 실패했습니다: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  Future<void> _markAllAsRead() async {
+    try {
+      await _notificationService.markAllNotificationsAsRead();
+
+      // 로컬 상태 업데이트
+      setState(() {
+        _notifications = _notifications
+            .map(
+              (notification) => NotificationModel(
+                id: notification.id,
+                recipientHandle: notification.recipientHandle,
+                senderHandle: notification.senderHandle,
+                postId: notification.postId,
+                type: notification.type,
+                message: notification.message,
+                isRead: true,
+                createdAt: notification.createdAt,
+                updatedAt: notification.updatedAt,
+              ),
+            )
+            .toList();
+      });
+
+      // 읽지 않은 개수 다시 로드
+      await _loadUnreadCount();
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('모든 알림을 읽음 처리했습니다.'),
+          backgroundColor: Color(0xFF87E419),
+        ),
+      );
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('알림 읽음 처리에 실패했습니다: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  void _onNotificationTap(NotificationModel notification) {
+    // 알림 클릭 시 처리 (예: 포스트로 이동)
+    if (notification.postId != null) {
+      // TODO: 포스트 상세 페이지로 이동
+      print('Navigate to post: ${notification.postId}');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -20,21 +167,82 @@ class NotificationPage extends StatelessWidget {
         centerTitle: true,
         backgroundColor: Colors.white,
         elevation: 0,
+        actions: [
+          if (_unreadCount > 0)
+            TextButton(
+              onPressed: _markAllAsRead,
+              child: const Text(
+                '모두 읽음',
+                style: TextStyle(
+                  color: Color(0xFF87E419),
+                  fontFamily: 'Roboto Mono',
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+        ],
       ),
-      body: const Center(
+      body: _buildBody(),
+    );
+  }
+
+  Widget _buildBody() {
+    if (_isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(color: Color(0xFF87E419)),
+      );
+    }
+
+    if (_hasError) {
+      return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Icons.notifications,
-              size: 80,
-              color: Color(0xFF87E419),
+            const Icon(Icons.error_outline, size: 80, color: Colors.red),
+            const SizedBox(height: 16),
+            Text(
+              '오류가 발생했습니다',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                fontFamily: 'Roboto Mono',
+              ),
             ),
+            const SizedBox(height: 8),
+            Text(
+              _errorMessage,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 14,
+                color: Colors.grey,
+                fontFamily: 'Roboto Mono',
+              ),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: _loadNotifications,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF87E419),
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('다시 시도'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (_notifications.isEmpty) {
+      return const Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.notifications_none, size: 80, color: Color(0xFF87E419)),
             SizedBox(height: 16),
             Text(
-              '알림',
+              '알림이 없습니다',
               style: TextStyle(
-                fontSize: 24,
+                fontSize: 18,
                 fontWeight: FontWeight.w600,
                 fontFamily: 'Roboto Mono',
               ),
@@ -44,14 +252,33 @@ class NotificationPage extends StatelessWidget {
               '새로운 알림들이\n여기에 표시됩니다.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 16,
+                fontSize: 14,
                 color: Colors.grey,
                 fontFamily: 'Roboto Mono',
               ),
             ),
           ],
         ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _loadNotifications,
+      color: const Color(0xFF87E419),
+      child: ListView.builder(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        itemCount: _notifications.length,
+        itemBuilder: (context, index) {
+          final notification = _notifications[index];
+          return NotificationItem(
+            notification: notification,
+            onTap: () => _onNotificationTap(notification),
+            onMarkAsRead: !notification.isRead
+                ? () => _markNotificationAsRead(notification.id)
+                : null,
+          );
+        },
       ),
     );
   }
-} 
+}
