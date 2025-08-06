@@ -1,4 +1,4 @@
-package com.example.lookcat_flutter
+package com.lookcat
 
 import io.flutter.embedding.android.FlutterActivity
 

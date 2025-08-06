@@ -13,8 +13,8 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController(text: 'lunatic1574@gmail.com');
-  final _passwordController = TextEditingController(text: 'Kmnr1574!');
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
   final _secureStorage = const FlutterSecureStorage();
   bool _isPasswordVisible = false;
   bool _isLoading = false;

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- LookCat 앱 메인 색상 -->
+    <color name="colorPrimary">#87E419</color>
+    <color name="colorAccent">#87E419</color>
+    
+    <!-- 알림 관련 색상 -->
+    <color name="notification_color">#87E419</color>
+    
+    <!-- 기본 색상들 -->
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+</resources> 

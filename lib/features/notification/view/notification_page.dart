@@ -17,19 +17,40 @@ class _NotificationPageState extends State<NotificationPage> {
   bool _isLoading = true;
   bool _hasError = false;
   String _errorMessage = '';
+  bool _isInitialized = false;
   int _unreadCount = 0;
 
   @override
   void initState() {
     super.initState();
-    _initializeService();
-    _loadNotifications();
-    _loadUnreadCount();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_isInitialized) {
+      _initializeService();
+      // TODO: 실제 로그인 상태 체크 로직 추가 필요
+      // 임시로 로그인 상태라고 가정하고 로드
+      // if (_isUserLoggedIn()) {
+      _loadNotifications();
+      _loadUnreadCount();
+      // }
+      _isInitialized = true;
+    }
   }
 
   void _initializeService() {
-    final client = GraphQLProvider.of(context).value;
-    _notificationService = NotificationService(client);
+    try {
+      final client = GraphQLProvider.of(context).value;
+      _notificationService = NotificationService(client);
+    } catch (e) {
+      print('GraphQL 서비스 초기화 실패: $e');
+      setState(() {
+        _hasError = true;
+        _errorMessage = '서비스 초기화에 실패했습니다.';
+      });
+    }
   }
 
   Future<void> _loadNotifications() async {
@@ -41,28 +62,41 @@ class _NotificationPageState extends State<NotificationPage> {
 
       final connection = await _notificationService.getNotifications();
 
-      setState(() {
-        _notifications = connection.notifications;
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _notifications = connection.notifications;
+          _isLoading = false;
+        });
+      }
     } catch (e) {
-      setState(() {
-        _hasError = true;
-        _errorMessage = e.toString();
-        _isLoading = false;
-      });
+      print('알림 로드 실패: $e');
+      if (mounted) {
+        setState(() {
+          _hasError = true;
+          _errorMessage = '알림을 불러오는데 실패했습니다.\n로그인이 필요할 수 있습니다.';
+          _isLoading = false;
+        });
+      }
     }
   }
 
   Future<void> _loadUnreadCount() async {
     try {
       final count = await _notificationService.getUnreadCount();
-      setState(() {
-        _unreadCount = count;
-      });
+
+      if (mounted) {
+        setState(() {
+          _unreadCount = count;
+        });
+      }
     } catch (e) {
-      // 읽지 않은 개수 로드 실패는 무시
-      print('Failed to load unread count: $e');
+      print('읽지 않은 알림 수 로드 실패: $e');
+      // 읽지 않은 알림 수는 UI에 필수가 아니므로 에러 처리하지 않음
+      if (mounted) {
+        setState(() {
+          _unreadCount = 0;
+        });
+      }
     }
   }
 

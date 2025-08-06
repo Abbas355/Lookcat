@@ -85,9 +85,18 @@ class AuthApiService {
         return token;
       } else {
         print('Login Failed: ${response.statusCode}');
+        // 로그인 실패 시 기존 토큰 삭제
+        await _secureStorage.delete(key: 'jwt_token');
+        await _secureStorage.delete(key: 'userHandle');
+        print('Cleared existing tokens due to login failure');
         return '';
       }
     } catch (e) {
+      print('Login Exception: $e');
+      // 예외 발생 시에도 기존 토큰 삭제
+      await _secureStorage.delete(key: 'jwt_token');
+      await _secureStorage.delete(key: 'userHandle');
+      print('Cleared existing tokens due to login exception');
       return '';
     }
   }

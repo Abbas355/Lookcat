@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'dart:ui';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:graphql_flutter/graphql_flutter.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'widgets/cat_carousel.dart';
 import 'features/auth/view/signup_page.dart';
 import 'features/auth/view/login_page.dart';
@@ -10,35 +13,135 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Firebase 초기화
-  await Firebase.initializeApp();
+  try {
+    await Firebase.initializeApp();
+    print('✅ Firebase 초기화 성공');
+  } catch (e) {
+    print('❌ Firebase 초기화 실패: $e');
+  }
+
+  // 전역 오류 처리 추가
+  FlutterError.onError = (FlutterErrorDetails details) {
+    FlutterError.presentError(details);
+    print('Flutter Error: ${details.exception}');
+    print('Stack Trace: ${details.stack}');
+  };
+
+  // 비동기 오류 처리
+  PlatformDispatcher.instance.onError = (error, stack) {
+    print('Platform Error: $error');
+    print('Stack Trace: $stack');
+    return true;
+  };
 
   runApp(const MyApp());
 }
 
-class MyApp extends StatelessWidget {
+class MyApp extends StatefulWidget {
   const MyApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'LookCat',
-      debugShowCheckedModeBanner: false,
+  State<MyApp> createState() => _MyAppState();
+}
 
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF6366F1),
-          brightness: Brightness.light,
-        ),
-        useMaterial3: true,
-        fontFamily: 'HelveticaNeue',
-        appBarTheme: const AppBarTheme(
-          elevation: 0,
-          centerTitle: true,
-          backgroundColor: Colors.transparent,
-          foregroundColor: Color(0xFF1F2937),
-        ),
+class _MyAppState extends State<MyApp> {
+  late ValueNotifier<GraphQLClient> client;
+  bool _isInitialized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeApp();
+  }
+
+  Future<void> _initializeApp() async {
+    // GraphQL 클라이언트 설정
+    final HttpLink httpLink = HttpLink('http://10.0.2.2:1574/hpdf/query');
+    const _secureStorage = FlutterSecureStorage();
+
+    // Auth 링크 설정 - 실제 저장된 토큰 사용
+    final AuthLink authLink = AuthLink(
+      getToken: () async {
+        try {
+          final token = await _secureStorage.read(key: 'jwt_token');
+          if (token != null && token.isNotEmpty) {
+            print('토큰 로드 성공: ${token.substring(0, 10)}...');
+            return 'Bearer $token';
+          } else {
+            print('저장된 토큰이 없습니다');
+            return null;
+          }
+        } catch (e) {
+          print('토큰 가져오기 실패: $e');
+          return null;
+        }
+      },
+    );
+
+    final Link link = Link.from([authLink, httpLink]);
+
+    client = ValueNotifier(
+      GraphQLClient(
+        link: link,
+        cache: GraphQLCache(store: InMemoryStore()),
       ),
-      home: const MainLoginPage(),
+    );
+
+    // 푸시 알림 서비스 초기화
+    try {
+      await PushNotificationService().initialize(client.value);
+      print('✅ 푸시 알림 서비스 초기화 성공');
+    } catch (e) {
+      print('❌ 푸시 알림 서비스 초기화 실패: $e');
+    }
+
+    setState(() {
+      _isInitialized = true;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_isInitialized) {
+      return MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                CircularProgressIndicator(
+                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF87E419)),
+                ),
+                SizedBox(height: 20),
+                Text('LookCat 초기화 중...'),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return GraphQLProvider(
+      client: client,
+      child: MaterialApp(
+        title: 'LookCat',
+        debugShowCheckedModeBanner: false,
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF6366F1),
+            brightness: Brightness.light,
+          ),
+          useMaterial3: true,
+          fontFamily: 'HelveticaNeue',
+          appBarTheme: const AppBarTheme(
+            elevation: 0,
+            centerTitle: true,
+            backgroundColor: Colors.transparent,
+            foregroundColor: Color(0xFF1F2937),
+          ),
+        ),
+        home: const MainLoginPage(),
+      ),
     );
   }
 }
@@ -56,7 +159,7 @@ class MainLoginPage extends StatelessWidget {
           child: Column(
             children: [
               // 상단 고양이 캐러셀 영역
-              Expanded(flex: 5, child: const CatCarousel()),
+              const Expanded(flex: 5, child: CatCarousel()),
 
               // 텍스트 영역
               Expanded(
@@ -64,7 +167,7 @@ class MainLoginPage extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
+                    const Text(
                       'LookCat',
                       style: TextStyle(
                         fontSize: 40,
@@ -74,7 +177,7 @@ class MainLoginPage extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    Text(
+                    const Text(
                       'Share moments with your\nfeline friends',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -161,15 +264,11 @@ class MainLoginPage extends StatelessWidget {
                           ),
                         ],
                       ),
-                      child: Row(
+                      child: const Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(
-                            Icons.apple,
-                            color: Colors.white,
-                            size: 27,
-                          ),
-                          const SizedBox(width: 8),
+                          Icon(Icons.apple, color: Colors.white, size: 27),
+                          SizedBox(width: 8),
                           Text(
                             'Join with Apple',
                             style: TextStyle(
@@ -199,7 +298,7 @@ class MainLoginPage extends StatelessWidget {
                           ),
                         ],
                       ),
-                      child: Row(
+                      child: const Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(
@@ -207,7 +306,7 @@ class MainLoginPage extends StatelessWidget {
                             color: Colors.black87,
                             size: 27,
                           ),
-                          const SizedBox(width: 8),
+                          SizedBox(width: 8),
                           Text(
                             'Join with Kakao Talk',
                             style: TextStyle(
