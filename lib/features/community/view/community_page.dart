@@ -15,31 +15,37 @@ class _CommunityPageState extends State<CommunityPage>
 
   final List<CommunityCategory> _categories = [
     CommunityCategory(
+      id: 1,
       title: '냥이 자랑',
       icon: Icons.pets,
       color: Colors.orange.shade100,
     ),
     CommunityCategory(
+      id: 2,
       title: '건강',
       icon: Icons.healing,
       color: Colors.red.shade100,
     ),
     CommunityCategory(
+      id: 3,
       title: '제품 리뷰',
       icon: Icons.reviews,
       color: Colors.blue.shade100,
     ),
     CommunityCategory(
+      id: 4,
       title: '자유',
       icon: Icons.chat_bubble_outline,
       color: Colors.green.shade100,
     ),
     CommunityCategory(
+      id: 5,
       title: '스페셜',
       icon: Icons.star,
       color: Colors.purple.shade100,
     ),
     CommunityCategory(
+      id: 6,
       title: '궁금해용',
       icon: Icons.question_answer,
       color: Colors.yellow.shade100,
@@ -126,8 +132,10 @@ class _CommunityPageState extends State<CommunityPage>
                   onTap: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(
-                        builder: (_) =>
-                            CommunityPostListPage(category: category.title),
+                        builder: (_) => CommunityPostListPage(
+                          category: category.title,
+                          categoryId: category.id,
+                        ),
                       ),
                     );
                   },
