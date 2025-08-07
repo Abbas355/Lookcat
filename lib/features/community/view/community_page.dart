@@ -14,16 +14,36 @@ class _CommunityPageState extends State<CommunityPage>
   late TabController _tabController;
 
   final List<CommunityCategory> _categories = [
-    CommunityCategory(title: '다이어트', icon: Icons.local_dining, color: Colors.green.shade100),
-    CommunityCategory(title: '성공후기', icon: Icons.emoji_events, color: Colors.orange.shade100),
-    CommunityCategory(title: '운동토크', icon: Icons.fitness_center, color: Colors.grey.shade300),
-    CommunityCategory(title: '꿀팁공유', icon: Icons.star, color: Colors.yellow.shade200),
-    CommunityCategory(title: '직장생활', icon: Icons.business_center, color: Colors.blue.shade100),
-    CommunityCategory(title: '학교생활', icon: Icons.school, color: Colors.purple.shade100),
-    CommunityCategory(title: '연애고민', icon: Icons.favorite, color: Colors.pink.shade100),
-    CommunityCategory(title: '패션뷰티', icon: Icons.face_retouching_natural, color: Colors.green.shade200),
-    CommunityCategory(title: '취미활동', icon: Icons.music_note, color: Colors.blue.shade200),
-    CommunityCategory(title: '자유수다', icon: Icons.chat_bubble, color: Colors.orange.shade200),
+    CommunityCategory(
+      title: '냥이 자랑',
+      icon: Icons.pets,
+      color: Colors.orange.shade100,
+    ),
+    CommunityCategory(
+      title: '건강',
+      icon: Icons.healing,
+      color: Colors.red.shade100,
+    ),
+    CommunityCategory(
+      title: '제품 리뷰',
+      icon: Icons.reviews,
+      color: Colors.blue.shade100,
+    ),
+    CommunityCategory(
+      title: '자유',
+      icon: Icons.chat_bubble_outline,
+      color: Colors.green.shade100,
+    ),
+    CommunityCategory(
+      title: '스페셜',
+      icon: Icons.star,
+      color: Colors.purple.shade100,
+    ),
+    CommunityCategory(
+      title: '궁금해용',
+      icon: Icons.question_answer,
+      color: Colors.yellow.shade100,
+    ),
   ];
 
   @override
@@ -52,7 +72,10 @@ class _CommunityPageState extends State<CommunityPage>
           unselectedLabelColor: Colors.grey[400],
           indicatorColor: Colors.black,
           indicatorSize: TabBarIndicatorSize.label,
-          labelStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          labelStyle: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
           unselectedLabelStyle: const TextStyle(fontSize: 18),
           tabs: const [
             Tab(text: '추천'),
@@ -72,7 +95,11 @@ class _CommunityPageState extends State<CommunityPage>
               backgroundColor: Colors.purple.shade100,
               child: const Text(
                 '30',
-                style: TextStyle(color: Colors.purple, fontSize: 12, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  color: Colors.purple,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ),
@@ -97,9 +124,12 @@ class _CommunityPageState extends State<CommunityPage>
                 final category = _categories[index];
                 return GestureDetector(
                   onTap: () {
-                    Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => CommunityPostListPage(category: category.title),
-                    ));
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            CommunityPostListPage(category: category.title),
+                      ),
+                    );
                   },
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -188,4 +218,4 @@ class _CommunityPageState extends State<CommunityPage>
       padding: const EdgeInsets.symmetric(horizontal: 8),
     );
   }
-} 
+}
