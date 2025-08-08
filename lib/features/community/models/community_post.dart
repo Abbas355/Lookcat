@@ -4,8 +4,8 @@ class CommunityPost {
   final String? categoryTitle;
   final String? authorHandle;
   final String? authorNickname;
-  final String title;
-  final String content;
+  String title;
+  String content;
   final bool? isAnonymous;
   final int? viewCount;
   final int? sympathyCount;

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'signup_page.dart';
 import '../../home/view/home_page.dart';
 import '../service/auth_api_service.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -15,7 +15,6 @@ class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _secureStorage = const FlutterSecureStorage();
   bool _isPasswordVisible = false;
   bool _isLoading = false;
   bool _rememberMe = false;
@@ -48,6 +47,39 @@ class _LoginPageState extends State<LoginPage> {
       );
     } catch (e) {
       // 에러 발생 시 사용자에게 알림
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('로그인 실패: ${e.toString()}')));
+    } finally {
+      setState(() => _isLoading = false);
+    }
+  }
+
+  // 개발용: 하드코딩된 계정으로 즉시 로그인
+  Future<void> _devQuickLogin({
+    required String email,
+    required String password,
+  }) async {
+    setState(() {
+      _emailController.text = email;
+      _passwordController.text = password;
+    });
+
+    setState(() => _isLoading = true);
+    final api = AuthApiService();
+    try {
+      final token = await api.login(email: email, password: password);
+      if (token.isNotEmpty) {
+        Navigator.of(context).pushAndRemoveUntil(
+          MaterialPageRoute(builder: (_) => const HomePage()),
+          (route) => false,
+        );
+      } else {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('빠른 로그인 실패')));
+      }
+    } catch (e) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text('로그인 실패: ${e.toString()}')));
@@ -273,6 +305,44 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                   ),
                 ),
+
+                // 개발 전용 빠른 로그인 버튼 (디버그 빌드에서만 표시)
+                if (kDebugMode) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: _isLoading
+                              ? null
+                              : () => _devQuickLogin(
+                                  email: 'lunatic1574@gmail.com',
+                                  password: 'Kmnr1574!',
+                                ),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                          child: const Text('DEV: 사용자 1'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: _isLoading
+                              ? null
+                              : () => _devQuickLogin(
+                                  email: 'lunakim1574@gmail.com',
+                                  password: 'tjxowl2',
+                                ),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                          child: const Text('DEV: 사용자 2'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
 
                 const SizedBox(height: 24),
 

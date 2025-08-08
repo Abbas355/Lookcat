@@ -400,16 +400,16 @@ class GraphQLService {
       rethrow;
     }
   }
-  /*
+
   // 보안 강화된 현재 사용자 정보 가져오기 (서버에서 토큰 기반으로 검증)
   Future<Map<String, dynamic>?> getCurrentUserInfo() async {
     const String query = r'''
     query getCurrentUser {
       viewer {
-        id
         handle
         nickname
-        email
+        profileImg
+        headerImg
       }
     }
   ''';
@@ -435,7 +435,19 @@ class GraphQLService {
       print('STACK: $stack');
       return null;
     }
-  }*/
+  }
+
+  // 현재 사용자 프로필 이미지 URL만 간편 조회
+  Future<String?> getCurrentUserProfileImgUrl() async {
+    try {
+      final viewer = await getCurrentUserInfo();
+      if (viewer == null) return null;
+      final url = viewer['profileImg'] as String?;
+      return url;
+    } catch (_) {
+      return null;
+    }
+  }
 
   // 사용자 프로필 정보 가져오기
   Future<Map<String, dynamic>?> getUserProfile({

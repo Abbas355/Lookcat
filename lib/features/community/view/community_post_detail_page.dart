@@ -5,6 +5,8 @@ import '../models/community_post.dart';
 import '../models/community_comment.dart';
 import '../../../services/community_service.dart';
 import 'package:graphql_flutter/graphql_flutter.dart';
+import '../../../services/graphql_service.dart' as gqls;
+import '../../../services/graphql_service.dart' as gqls;
 
 class CommunityPostDetailPage extends StatefulWidget {
   final CommunityPost post;
@@ -24,12 +26,45 @@ class _CommunityPostDetailPageState extends State<CommunityPostDetailPage> {
   int _selectedReactionIndex = -1;
   List<File> _selectedImages = [];
   final ImagePicker _picker = ImagePicker();
+  bool _showInlineToast = false; // A 영역에 표시할 일시 메시지
+  String _inlineToastText = '';
+  final Set<int> _hiddenReactionIndices = <int>{}; // 클릭 후 사라질 버튼 인덱스들(여러 개 가능)
+  String? _authorProfileImgUrl;
+
+  // 상단 메트릭 로컬 상태(뷰/공감/댓글)
+  int? _viewCount;
+  int? _sympathyCount;
+  int? _commentCount;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // 초기 메트릭 동기화 (한 번만)
+    _viewCount ??= widget.post.viewCount;
+    _sympathyCount ??= widget.post.sympathyCount;
+    _commentCount ??= widget.post.commentCount;
+    // 최초 진입 시 이미 남긴 반응은 숨김 처리
+    if (widget.post.userReactions != null && _hiddenReactionIndices.isEmpty) {
+      _applyHiddenReactions(widget.post.userReactions!);
+    }
     if (_isLoadingComments) {
       _loadComments();
+    }
+
+    // 작성자 프로필 이미지 로드 (익명 아닐 때만)
+    if (_authorProfileImgUrl == null &&
+        (widget.post.isAnonymous != true) &&
+        (widget.post.authorHandle != null)) {
+      gqls.GraphQLService()
+          .getUserProfile(userHandle: widget.post.authorHandle!)
+          .then((user) {
+            if (!mounted) return;
+            setState(() {
+              _authorProfileImgUrl = user != null
+                  ? user['profileImg'] as String?
+                  : null;
+            });
+          });
     }
   }
 
@@ -43,11 +78,19 @@ class _CommunityPostDetailPageState extends State<CommunityPostDetailPage> {
         throw Exception('Invalid post ID');
       }
 
-      final comments = await communityService.getComments(postId: postId);
+      final commentResult = await communityService.getComments(postId: postId);
+      // 단건 조회로 최신 메트릭 동기화
+      final latestPost = await communityService.getPostById(id: postId);
 
       setState(() {
-        _comments = comments;
+        _comments = commentResult.comments;
         _isLoadingComments = false;
+        if (latestPost != null) {
+          _viewCount = latestPost.viewCount;
+          _sympathyCount = latestPost.sympathyCount;
+          _commentCount = latestPost.commentCount ?? commentResult.totalCount;
+          _applyHiddenReactions(latestPost.userReactions);
+        }
       });
     } catch (e) {
       print('Error loading comments: $e');
@@ -94,23 +137,97 @@ class _CommunityPostDetailPageState extends State<CommunityPostDetailPage> {
               _isBookmarked ? Icons.bookmark : Icons.bookmark_border,
               color: _isBookmarked ? const Color(0xFF87E419) : Colors.black54,
             ),
-            onPressed: () {
-              setState(() {
-                _isBookmarked = !_isBookmarked;
-              });
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(_isBookmarked ? '북마크에 저장했어요!' : '북마크에서 제거했어요!'),
-                  backgroundColor: const Color(0xFF87E419),
-                  duration: const Duration(seconds: 1),
-                ),
-              );
+            onPressed: () async {
+              try {
+                final client = GraphQLProvider.of(context).value;
+                final svc = CommunityService(client);
+                final postId = int.tryParse(widget.post.id) ?? 0;
+                if (postId == 0) return;
+                bool ok;
+                if (_isBookmarked) {
+                  ok = await svc.unbookmarkPost(postId: postId);
+                } else {
+                  ok = await svc.bookmarkPost(postId: postId);
+                }
+                if (!ok) return;
+                setState(() {
+                  _isBookmarked = !_isBookmarked;
+                });
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      _isBookmarked ? '북마크에 저장했어요!' : '북마크에서 제거했어요!',
+                    ),
+                    backgroundColor: const Color(0xFF87E419),
+                    duration: const Duration(seconds: 1),
+                  ),
+                );
+              } catch (e) {
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text('북마크 처리 실패: $e')));
+              }
             },
           ),
-          IconButton(
-            icon: const Icon(Icons.more_vert, color: Colors.black54),
-            onPressed: () {
-              _showMoreOptions();
+          Builder(
+            builder: (ctx) {
+              return IconButton(
+                icon: const Icon(Icons.more_vert, color: Colors.black54),
+                onPressed: () async {
+                  final RenderBox box = ctx.findRenderObject() as RenderBox;
+                  final Offset pos = box.localToGlobal(Offset.zero);
+                  // 현재 사용자와 작성자 비교
+                  String? viewerHandle;
+                  try {
+                    final viewer = await gqls.GraphQLService()
+                        .getCurrentUserInfo();
+                    viewerHandle = viewer != null
+                        ? viewer['handle'] as String?
+                        : null;
+                  } catch (_) {}
+                  final bool isAuthor =
+                      widget.post.authorHandle != null &&
+                      viewerHandle != null &&
+                      widget.post.authorHandle == viewerHandle;
+                  final selected = await showMenu<String>(
+                    context: context,
+                    position: RelativeRect.fromLTRB(
+                      pos.dx + box.size.width,
+                      pos.dy + kToolbarHeight,
+                      0,
+                      0,
+                    ),
+                    items: [
+                      const PopupMenuItem(value: 'share', child: Text('공유하기')),
+                      if (!isAuthor)
+                        const PopupMenuItem(
+                          value: 'report',
+                          child: Text('신고하기'),
+                        ),
+                      if (isAuthor)
+                        const PopupMenuItem(value: 'edit', child: Text('수정하기')),
+                      if (isAuthor)
+                        const PopupMenuItem(
+                          value: 'delete',
+                          child: Text('삭제하기'),
+                        ),
+                    ],
+                  );
+                  if (selected == 'share') {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('게시글을 공유했어요!')),
+                    );
+                  } else if (selected == 'report') {
+                    ScaffoldMessenger.of(
+                      context,
+                    ).showSnackBar(const SnackBar(content: Text('신고가 접수되었어요')));
+                  } else if (selected == 'edit') {
+                    _openEditDialog();
+                  } else if (selected == 'delete') {
+                    _confirmDelete();
+                  }
+                },
+              );
             },
           ),
         ],
@@ -121,17 +238,13 @@ class _CommunityPostDetailPageState extends State<CommunityPostDetailPage> {
             child: RefreshIndicator(
               color: const Color(0xFF87E419),
               onRefresh: _refreshComments,
-              child: SingleChildScrollView(
+              child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                child: Column(
-                  children: [
-                    _buildPostContent(),
-                    const SizedBox(height: 16),
-                    _buildReactionSection(),
-                    const SizedBox(height: 24),
-                    _buildCommentSection(),
-                  ],
-                ),
+                slivers: [
+                  SliverToBoxAdapter(child: _buildPostContent()),
+                  ..._buildReactionSlivers(),
+                  ..._buildCommentSlivers(),
+                ],
               ),
             ),
           ),
@@ -164,19 +277,34 @@ class _CommunityPostDetailPageState extends State<CommunityPostDetailPage> {
           // 작성자 정보
           Row(
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF87E419), Color(0xFF6BC91A)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(22),
-                ),
-                child: const Icon(Icons.person, color: Colors.white, size: 24),
-              ),
+              (widget.post.isAnonymous == true)
+                  ? Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF87E419), Color(0xFF6BC91A)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(22),
+                      ),
+                      child: const Icon(
+                        Icons.person,
+                        color: Colors.white,
+                        size: 24,
+                      ),
+                    )
+                  : CircleAvatar(
+                      radius: 22,
+                      backgroundColor: Colors.grey[300],
+                      backgroundImage: _authorProfileImgUrl != null
+                          ? NetworkImage(_authorProfileImgUrl!)
+                          : null,
+                      child: _authorProfileImgUrl == null
+                          ? const Icon(Icons.person, color: Colors.white)
+                          : null,
+                    ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -203,19 +331,19 @@ class _CommunityPostDetailPageState extends State<CommunityPostDetailPage> {
                 children: [
                   _buildStatChip(
                     Icons.visibility,
-                    widget.post.viewCount ?? 0,
+                    _viewCount ?? 0,
                     Colors.grey[600]!,
                   ),
                   const SizedBox(width: 8),
                   _buildStatChip(
                     Icons.favorite_border,
-                    widget.post.sympathyCount ?? 0,
+                    _sympathyCount ?? 0,
                     Colors.red[400]!,
                   ),
                   const SizedBox(width: 8),
                   _buildStatChip(
                     Icons.chat_bubble_outline,
-                    widget.post.commentCount ?? 0,
+                    _commentCount ?? 0,
                     Colors.blue[400]!,
                   ),
                 ],
@@ -305,23 +433,71 @@ class _CommunityPostDetailPageState extends State<CommunityPostDetailPage> {
           ),
           const SizedBox(height: 16),
           _buildReactionGrid(),
+          const SizedBox(height: 12),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 250),
+            child: _showInlineToast
+                ? Container(
+                    key: const ValueKey('inlineToastBelow'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEFFFF0),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: const Color(0xFF87E419).withOpacity(0.3),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.check_circle,
+                          color: Color(0xFF87E419),
+                          size: 18,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          _inlineToastText,
+                          style: const TextStyle(
+                            color: Color(0xFF2E7D32),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
         ],
       ),
     );
   }
 
+  List<Widget> _buildReactionSlivers() {
+    final totalButtons = 5;
+    final hiddenCount = _hiddenReactionIndices.length;
+    if (hiddenCount >= totalButtons) {
+      // 모든 버튼이 사라졌다면 반응 섹션 전체를 숨긴다
+      return [];
+    }
+    return [
+      const SliverToBoxAdapter(child: SizedBox(height: 16)),
+      SliverToBoxAdapter(child: _buildReactionSection()),
+      const SliverToBoxAdapter(child: SizedBox(height: 24)),
+    ];
+  }
+
   Widget _buildReactionGrid() {
+    // 요구된 5개만 한 줄로 노출
     final reactions = [
-      {'emoji': '😂', 'text': 'ㅋㅋㅋ'},
-      {'emoji': '😲', 'text': '대박'},
-      {'emoji': '🙏', 'text': '화이팅!'},
-      {'emoji': '✨', 'text': '멋져'},
-      {'emoji': '👍', 'text': 'ㅇㅈ'},
       {'emoji': '💚', 'text': '공감해'},
       {'emoji': '😢', 'text': 'ㅠㅠ'},
-      {'emoji': '😍', 'text': '설레'},
-      {'emoji': '🤔', 'text': '글쎄'},
+      {'emoji': '🙏', 'text': '화이팅!'},
       {'emoji': '😡', 'text': '킹받음'},
+      {'emoji': '😂', 'text': 'ㅋㅋㅋ'},
     ];
 
     return GridView.builder(
@@ -330,59 +506,165 @@ class _CommunityPostDetailPageState extends State<CommunityPostDetailPage> {
       itemCount: reactions.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 5,
-        childAspectRatio: 1.1,
+        mainAxisExtent: 76, // 고정 높이로 오버플로 방지
         crossAxisSpacing: 8,
         mainAxisSpacing: 8,
       ),
       itemBuilder: (context, index) {
         final isSelected = _selectedReactionIndex == index;
-        return GestureDetector(
-          onTap: () {
-            setState(() {
-              _selectedReactionIndex = isSelected ? -1 : index;
-            });
+        final isHidden = _hiddenReactionIndices.contains(index);
+        return IgnorePointer(
+          ignoring: isHidden,
+          child: GestureDetector(
+            onTap: () async {
+              final client = GraphQLProvider.of(context).value;
+              final communityService = CommunityService(client);
 
-            if (!isSelected) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('${reactions[index]['text']} 반응을 남겼어요!'),
-                  backgroundColor: const Color(0xFF87E419),
-                  duration: const Duration(seconds: 1),
-                ),
-              );
-            }
-          },
-          child: Container(
-            decoration: BoxDecoration(
-              color: isSelected ? const Color(0xFF87E419) : Colors.grey[50],
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: isSelected ? const Color(0xFF87E419) : Colors.grey[200]!,
-                width: isSelected ? 2 : 1,
-              ),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  reactions[index]['emoji']!,
-                  style: const TextStyle(fontSize: 24),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  reactions[index]['text']!,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                    color: isSelected ? Colors.white : Colors.grey[700],
+              final postId = int.tryParse(widget.post.id) ?? 0;
+              if (postId == 0) return;
+
+              // 선택 표시
+              setState(() {
+                _selectedReactionIndex = index;
+              });
+
+              // 반응 타입 매핑(버튼별 구분 저장)
+              final reactionText = reactions[index]['text']!;
+              final reactionType = _mapReactionType(reactionText);
+
+              try {
+                await communityService.addPostReaction(
+                  postId: postId,
+                  reactionType: reactionType,
+                );
+                // 토스트 + 버튼 사라짐
+                _showInlineToastMessage(
+                  reactionText == '공감해' ? '공감했습니다' : '$reactionText 반응 등록',
+                );
+                setState(() {
+                  _hiddenReactionIndices.add(index);
+                  if (reactionType == 'sympathy') {
+                    _sympathyCount = (_sympathyCount ?? 0) + 1;
+                  }
+                });
+                // 최신 메트릭 재동기화
+                final latestPost = await communityService.getPostById(
+                  id: postId,
+                );
+                if (latestPost != null && mounted) {
+                  setState(() {
+                    _viewCount = latestPost.viewCount;
+                    _sympathyCount = latestPost.sympathyCount;
+                    _commentCount = latestPost.commentCount;
+                  });
+                }
+              } catch (e) {
+                setState(() {
+                  _selectedReactionIndex = -1;
+                });
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('반응 처리 중 오류: $e'),
+                    backgroundColor: Colors.red,
+                  ),
+                );
+              }
+            },
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 300),
+              opacity: isHidden ? 0.0 : 1.0,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: isSelected ? const Color(0xFF87E419) : Colors.grey[50],
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: isSelected
+                        ? const Color(0xFF87E419)
+                        : Colors.grey[200]!,
+                    width: isSelected ? 2 : 1,
                   ),
                 ),
-              ],
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        reactions[index]['emoji']!,
+                        style: const TextStyle(fontSize: 24),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text(
+                        reactions[index]['text']!,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: isSelected
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                          color: isSelected ? Colors.white : Colors.grey[700],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         );
       },
     );
+  }
+
+  void _showInlineToastMessage(String text) {
+    setState(() {
+      _inlineToastText = text;
+      _showInlineToast = true;
+    });
+    Future.delayed(const Duration(seconds: 2), () {
+      if (!mounted) return;
+      setState(() {
+        _showInlineToast = false;
+      });
+    });
+  }
+
+  String _mapReactionType(String text) {
+    switch (text) {
+      case '공감해':
+        return 'sympathy';
+      case 'ㅠㅠ':
+        return 'sad';
+      case '화이팅!':
+        return 'cheer';
+      case '킹받음':
+        return 'angry';
+      case 'ㅋㅋㅋ':
+        return 'funny';
+      default:
+        return 'unknown';
+    }
+  }
+
+  void _applyHiddenReactions(List<String>? userReactions) {
+    if (userReactions == null) return;
+    // 화면에 노출한 5개만 고려
+    final Map<String, int> typeToIndex = {
+      'sympathy': 0,
+      'sad': 1,
+      'cheer': 2,
+      'angry': 3,
+      'funny': 4,
+    };
+    for (final r in userReactions) {
+      final idx = typeToIndex[r];
+      if (idx != null) {
+        _hiddenReactionIndices.add(idx);
+      }
+    }
   }
 
   Widget _buildCommentSection() {
@@ -402,7 +684,7 @@ class _CommunityPostDetailPageState extends State<CommunityPostDetailPage> {
               ),
               const SizedBox(width: 8),
               Text(
-                '댓글 ${_comments.length}',
+                '댓글 ${(_commentCount ?? _comments.length)}',
                 style: const TextStyle(
                   fontWeight: FontWeight.w600,
                   fontSize: 18,
@@ -412,54 +694,94 @@ class _CommunityPostDetailPageState extends State<CommunityPostDetailPage> {
             ],
           ),
           const SizedBox(height: 16),
-          if (_isLoadingComments)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(32),
-              child: const Center(
-                child: CircularProgressIndicator(color: Color(0xFF87E419)),
-              ),
-            )
-          else if (_comments.isEmpty)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(32),
-              child: Column(
-                children: [
-                  Icon(
-                    Icons.chat_bubble_outline,
-                    size: 48,
-                    color: Colors.grey[300],
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    '아직 댓글이 없어요',
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: Colors.grey[500],
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '첫 번째 댓글을 남겨보세요!',
-                    style: TextStyle(fontSize: 14, color: Colors.grey[400]),
-                  ),
-                ],
-              ),
-            )
-          else
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: _comments.length,
-              itemBuilder: (context, index) =>
-                  _buildCommentItem(_comments[index]),
-              separatorBuilder: (context, index) => const SizedBox(height: 16),
-            ),
         ],
       ),
     );
+  }
+
+  List<Widget> _buildCommentSlivers() {
+    if (_isLoadingComments) {
+      return [
+        const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(
+              child: CircularProgressIndicator(color: Color(0xFF87E419)),
+            ),
+          ),
+        ),
+      ];
+    }
+
+    if (_comments.isEmpty) {
+      return [
+        SliverToBoxAdapter(
+          child: Container(
+            width: double.infinity,
+            color: Colors.white,
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: const [
+                    Icon(
+                      Icons.chat_bubble_outline,
+                      color: Color(0xFF87E419),
+                      size: 20,
+                    ),
+                    SizedBox(width: 8),
+                    Text(
+                      '댓글 0',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 18,
+                        color: Colors.black87,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Column(
+                  children: [
+                    Icon(
+                      Icons.chat_bubble_outline,
+                      size: 48,
+                      color: Colors.grey[300],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      '아직 댓글이 없어요',
+                      style: TextStyle(
+                        fontSize: 16,
+                        color: Colors.grey[500],
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '첫 번째 댓글을 남겨보세요!',
+                      style: TextStyle(fontSize: 14, color: Colors.grey[400]),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ];
+    }
+
+    return [
+      // 댓글 헤더
+      SliverToBoxAdapter(child: _buildCommentSection()),
+      // 댓글 리스트
+      SliverList.separated(
+        itemCount: _comments.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 16),
+        itemBuilder: (context, index) => _buildCommentItem(_comments[index]),
+      ),
+    ];
   }
 
   Widget _buildCommentItem(CommunityComment comment) {
@@ -820,13 +1142,25 @@ class _CommunityPostDetailPageState extends State<CommunityPostDetailPage> {
         isAnonymous: true,
       );
 
-      // 댓글 작성 후 전체 댓글 목록 새로고침
-      await _refreshComments();
-
+      // 낙관적 업데이트: 화면에 즉시 추가
       setState(() {
+        _comments = List.from(_comments)
+          ..add(
+            CommunityComment(
+              id: newComment.id,
+              content: newComment.content,
+              author: newComment.author,
+              date: '방금 전',
+            ),
+          );
         _commentController.clear();
         _selectedImages.clear();
+        _commentCount = (_commentCount ?? 0) + 1;
       });
+
+      // 백그라운드에서 새로고침으로 정합성 보정
+      // ignore: use_build_context_synchronously
+      _refreshComments();
     } catch (e) {
       print('Error creating comment: $e');
       // 실패 시 로컬에만 추가 (fallback)
@@ -909,5 +1243,105 @@ class _CommunityPostDetailPageState extends State<CommunityPostDetailPage> {
         );
       },
     );
+  }
+
+  void _openEditDialog() async {
+    final titleController = TextEditingController(text: widget.post.title);
+    final contentController = TextEditingController(text: widget.post.content);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('게시글 수정'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: titleController,
+                  decoration: const InputDecoration(labelText: '제목'),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: contentController,
+                  maxLines: 6,
+                  decoration: const InputDecoration(labelText: '내용'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('취소'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('저장'),
+            ),
+          ],
+        );
+      },
+    );
+    if (ok != true) return;
+
+    try {
+      final client = GraphQLProvider.of(context).value;
+      final svc = CommunityService(client);
+      final success = await svc.updatePost(
+        id: widget.post.id,
+        title: titleController.text.trim(),
+        content: contentController.text.trim(),
+      );
+      if (success) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('게시글을 수정했어요')));
+        setState(() {
+          widget.post.title = titleController.text.trim();
+          widget.post.content = contentController.text.trim();
+        });
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('수정 실패: $e')));
+    }
+  }
+
+  void _confirmDelete() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('삭제할까요?'),
+        content: const Text('이 작업은 되돌릴 수 없습니다.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('취소'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('삭제'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      final client = GraphQLProvider.of(context).value;
+      final svc = CommunityService(client);
+      final success = await svc.deletePost(id: widget.post.id);
+      if (success && mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('게시글을 삭제했어요')));
+        Navigator.of(context).pop();
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('삭제 실패: $e')));
+    }
   }
 }
