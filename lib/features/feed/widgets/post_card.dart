@@ -6,7 +6,8 @@ import '../models/post.dart';
 import '../view/post_detail_page.dart';
 import 'package:lookcat_flutter/features/profile/view/user_profile_page.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:lookcat_flutter/services/media_api_service.dart';
+// import 'package:lookcat_flutter/services/media_api_service.dart';
+import 'post_bottom_sheet.dart';
 
 class PostCard extends StatefulWidget {
   final Post post;
@@ -43,11 +44,12 @@ class PostCard extends StatefulWidget {
 }
 
 class _PostCardState extends State<PostCard> {
-  final MediaApiService _mediaService = MediaApiService();
+  // final MediaApiService _mediaService = MediaApiService();
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
   String? _mediaUrl;
-  bool _isLoadingMedia = false;
+  // bool _isLoadingMedia = false;
   bool? _isOwnPost; // 자신의 포스트인지 확인
+  final PostBottomSheet _bottomSheet = PostBottomSheet();
 
   @override
   void initState() {
@@ -87,23 +89,23 @@ class _PostCardState extends State<PostCard> {
         return;
       }
 
-      setState(() {
-        _isLoadingMedia = true;
-      });
+      // setState(() {
+      //   _isLoadingMedia = true;
+      // });
 
       try {
         final url = firstMedia.url;
         if (mounted) {
           setState(() {
             _mediaUrl = url;
-            _isLoadingMedia = false;
+            // _isLoadingMedia = false;
           });
         }
       } catch (e) {
         if (mounted) {
-          setState(() {
-            _isLoadingMedia = false;
-          });
+          // setState(() {
+          //   _isLoadingMedia = false;
+          // });
         }
         print('미디어 URL 로드 실패: $e');
       }
@@ -366,134 +368,22 @@ class _PostCardState extends State<PostCard> {
             ),
           ),
           const SizedBox(width: 8),
-          PopupMenuButton<String>(
-            icon: Icon(
-              Icons.more_horiz,
-              color: secondaryTextColor,
-              size: widget.type == PostType.reply ? 16 : 18,
+          if (_isOwnPost != null)
+            _bottomSheet.optionIcon(
+              context,
+              post: widget.post,
+              isOwnPost: _isOwnPost ?? false,
+              onDelete: widget.onDelete,
+              onReport: widget.onReport,
+              onShare: widget.onShare,
             ),
-            onSelected: (value) {
-              if (value == 'delete') {
-                widget.onDelete?.call(widget.post.postID);
-              } else if (value == 'report') {
-                widget.onReport?.call(widget.post.postID);
-              }
-            },
-            itemBuilder: (BuildContext context) {
-              // 아직 사용자 확인이 완료되지 않은 경우 빈 리스트 반환
-              if (_isOwnPost == null) {
-                return [];
-              }
-
-              if (_isOwnPost == true) {
-                // 자신의 포스트인 경우 삭제하기만 표시
-                return [
-                  const PopupMenuItem<String>(
-                    value: 'delete',
-                    child: Row(
-                      children: [
-                        Icon(Icons.delete_outline, color: Colors.red),
-                        SizedBox(width: 8),
-                        Text('삭제하기', style: TextStyle(color: Colors.red)),
-                      ],
-                    ),
-                  ),
-                ];
-              } else {
-                // 다른 사람의 포스트인 경우 신고하기만 표시
-                return [
-                  const PopupMenuItem<String>(
-                    value: 'report',
-                    child: Row(
-                      children: [
-                        Icon(Icons.report_outlined, color: Colors.orange),
-                        SizedBox(width: 8),
-                        Text('신고하기', style: TextStyle(color: Colors.orange)),
-                      ],
-                    ),
-                  ),
-                ];
-              }
-            },
-          ),
         ],
       ),
     );
   }
 
-  Widget _buildImage() {
-    if (_isLoadingMedia) {
-      return Container(
-        height: 200,
-        decoration: BoxDecoration(
-          color: Colors.grey[200],
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: const Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              CircularProgressIndicator(color: Color(0xFF87E419)),
-              SizedBox(height: 8),
-              Text(
-                '이미지 로딩 중...',
-                style: TextStyle(color: Colors.grey, fontSize: 12),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    if (_mediaUrl == null || _mediaUrl!.isEmpty) {
-      return Container(
-        height: 200,
-        decoration: BoxDecoration(
-          color: Colors.grey[200],
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: const Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.error_outline, color: Colors.grey, size: 32),
-              SizedBox(height: 8),
-              Text(
-                '이미지를 불러올 수 없습니다',
-                style: TextStyle(color: Colors.grey, fontSize: 12),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: CachedNetworkImage(
-        imageUrl: _mediaUrl!,
-        fit: BoxFit.cover,
-        width: double.infinity,
-        height: 200,
-        placeholder: (context, url) => Container(
-          height: 200,
-          color: Colors.grey[200],
-          child: const Center(
-            child: CircularProgressIndicator(color: Color(0xFF87E419)),
-          ),
-        ),
-        errorWidget: (context, url, error) {
-          print('Image load error for URL: $url, Error: $error');
-          return Container(
-            color: Colors.grey[200],
-            child: const Center(
-              child: Icon(Icons.error_outline, color: Colors.grey, size: 32),
-            ),
-          );
-        },
-      ),
-    );
-  }
+  // Legacy single-image renderer kept for reference (not used).
+  // Widget _buildImage() { /* unused */ }
 
   Widget _buildMediaGrid() {
     final mediaList = widget.post.media!;
@@ -665,16 +555,31 @@ class _PostCardState extends State<PostCard> {
           iconSize: iconSize,
           fontSize: fontSize,
         ),
-        _buildActionButton(
-          context: context,
-          icon: widget.post.isRetweeted ? Icons.repeat : Icons.repeat,
-          label: _formatCount(widget.post.shares),
-          onTap: () => widget.onRetweet(widget.post.postID),
-          color: widget.post.isRetweeted
-              ? const Color(0xFF87E419)
-              : secondaryTextColor,
-          iconSize: iconSize,
-          fontSize: fontSize,
+        GestureDetector(
+          onTap: () async {
+            await _bottomSheet.openRepostSheet(
+              context,
+              post: widget.post,
+              onRepost: widget.onRetweet,
+            );
+          },
+          child: _buildActionButton(
+            context: context,
+            icon: Icons.repeat,
+            label: _formatCount(widget.post.shares),
+            onTap: () async {
+              await _bottomSheet.openRepostSheet(
+                context,
+                post: widget.post,
+                onRepost: widget.onRetweet,
+              );
+            },
+            color: widget.post.isRetweeted
+                ? const Color(0xFF87E419)
+                : secondaryTextColor,
+            iconSize: iconSize,
+            fontSize: fontSize,
+          ),
         ),
         _buildActionButton(
           context: context,

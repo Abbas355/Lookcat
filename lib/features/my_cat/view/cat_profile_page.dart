@@ -7,7 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:lookcat_flutter/services/media_api_service.dart';
 import 'cat_profile_edit_page.dart';
 import 'create_cat_post_page.dart';
-import '../../care/view/care_submit_page.dart';
+// import '../../care/view/care_submit_page.dart';
 
 class CatProfilePage extends StatefulWidget {
   final bool isEmbedded; // 다른 페이지에 임베드될 때 사용
@@ -31,7 +31,7 @@ class _CatProfilePageState extends State<CatProfilePage>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final List<Post> _posts = [];
-  double _lastScrollOffset = 0.0;
+  // double _lastScrollOffset = 0.0;
   bool _isScrolling = false;
   final ScrollController _scrollController = ScrollController();
   final GraphQLService _graphQLService = GraphQLService();
@@ -69,7 +69,9 @@ class _CatProfilePageState extends State<CatProfilePage>
   Future<void> _initializeProfile() async {
     // 먼저 소유자 확인을 완료한 후 프로필을 로드
     await _checkIfOwnCat();
-    await Future.wait([_loadCatPosts(), _loadCatProfile()]);
+    // 프로필을 먼저 로드해서 user_handle 확보 후 게시물 로드
+    await _loadCatProfile();
+    await _loadCatPosts();
   }
 
   Future<void> _loadCatProfile() async {
@@ -145,17 +147,18 @@ class _CatProfilePageState extends State<CatProfilePage>
     try {
       List<Post> posts = [];
 
+      // 현재 백엔드 스키마는 user_handle 기준으로 feed를 구성하므로,
+      // 고양이 게시물도 소유자 user_handle로 조회해야 함
+      //final ownerHandle = widget.userHandle ?? _catProfile?['user_handle'];
       if (widget.catHandle != null && widget.catHandle!.isNotEmpty) {
-        // 고양이 핸들로 게시물 로드 (User와 동일한 방식 사용)
-        print('Loading posts for cat: ${widget.catHandle}');
+        print('Loading posts for owner(user_handle): ${widget.catHandle}');
         posts = await _graphQLService.fetchUserPostsByUserId(
           userHandle: widget.catHandle!,
           count: 20,
         );
-        print('Loaded ${posts.length} posts for cat ${widget.catHandle}');
+        print('Loaded ${posts.length} posts for owner ${widget.catHandle}');
       } else {
-        // catHandle이 없는 경우 빈 리스트
-        print('No catHandle provided');
+        print('No owner user_handle available to load posts');
         posts = [];
       }
 
@@ -493,7 +496,7 @@ class _CatProfilePageState extends State<CatProfilePage>
                             ],
                           ),
                         ),
-                    ].where((item) => item != null).toList(),
+                    ],
                   ),
               ],
               flexibleSpace: FlexibleSpaceBar(
@@ -755,30 +758,7 @@ class _CatProfilePageState extends State<CatProfilePage>
                           onTap: null,
                         ),
                     ],
-                    if (_isProfileCheckComplete && _isOwnCat) ...[
-                      const SizedBox(width: 8),
-                      _buildChipButton(
-                        context,
-                        label: '케어 인증',
-                        color: const Color(0xFF87E419),
-                        onTap: () async {
-                          final catHandle =
-                              widget.catHandle ??
-                              _catProfile?['cat_handle'] ??
-                              '';
-                          if (catHandle.isEmpty) return;
-                          final result = await Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  CareSubmitPage(catHandle: catHandle),
-                            ),
-                          );
-                          if (result == true) {
-                            // 필요 시 새로고침 훅
-                          }
-                        },
-                      ),
-                    ],
+                    // 케어 인증 버튼 제거
                   ],
                 ),
               ],

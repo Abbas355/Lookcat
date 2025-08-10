@@ -156,7 +156,7 @@ class _CreatePostPageState extends State<CreatePostPage> {
         setState(() {
           _isPosting = false;
         });
-        Navigator.of(context).pop();
+        Navigator.of(context).pop(true);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('게시물이 성공적으로 작성되었습니다!'),

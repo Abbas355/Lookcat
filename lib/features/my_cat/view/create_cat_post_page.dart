@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
+import 'package:lookcat_flutter/services/media_api_service.dart';
+import 'package:lookcat_flutter/services/graphql_service.dart';
 
 class CreateCatPostPage extends StatefulWidget {
   final String? catHandle;
@@ -19,6 +21,7 @@ class _CreateCatPostPageState extends State<CreateCatPostPage> {
   bool _isPosting = false;
   final int _maxImages = 4;
   final int _maxCharacters = 280;
+  final MediaApiService _mediaService = MediaApiService();
 
   @override
   void dispose() {
@@ -85,8 +88,23 @@ class _CreateCatPostPageState extends State<CreateCatPostPage> {
     });
 
     try {
-      // TODO: 실제 게시물 업로드 로직 구현
-      await Future.delayed(const Duration(seconds: 2)); // 업로드 시뮬레이션
+      // 1) 이미지 업로드 (선택된 경우)
+      List<String> mediaHandles = [];
+      if (_selectedImages.isNotEmpty) {
+        mediaHandles = await _mediaService.uploadMultipleFiles(
+          _selectedImages,
+          "feed",
+          "cat_post",
+        );
+      }
+
+      // 2) GraphQL addPost 호출 (userType: cat)
+      await GraphQLService().createPost(
+        content: _textController.text.trim(),
+        media: mediaHandles.isNotEmpty ? mediaHandles : null,
+        userType: "cat",
+        authorHandle: widget.catHandle, // cat 핸들을 작성 주체로 전달
+      );
 
       if (mounted) {
         Navigator.of(context).pop(true); // 성공적으로 게시했음을 알림

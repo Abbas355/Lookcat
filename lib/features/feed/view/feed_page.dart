@@ -158,8 +158,13 @@ class _FeedPageState extends State<FeedPage> {
               Icons.add_circle_outline,
               color: Color(0xFF87E419),
             ),
-            onPressed: () {
-              // TODO: 새 포스트 작성 기능 구현
+            onPressed: () async {
+              final created = await Navigator.of(context).push<bool>(
+                MaterialPageRoute(builder: (context) => const CreatePostPage()),
+              );
+              if (created == true) {
+                _loadPosts();
+              }
             },
           ),
         ],
@@ -206,10 +211,13 @@ class _FeedPageState extends State<FeedPage> {
               ),
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          Navigator.of(context).push(
+        onPressed: () async {
+          final created = await Navigator.of(context).push<bool>(
             MaterialPageRoute(builder: (context) => const CreatePostPage()),
           );
+          if (created == true) {
+            _loadPosts();
+          }
         },
         backgroundColor: const Color(0xFF87E419),
         child: const Icon(Icons.add, color: Colors.white, size: 28),

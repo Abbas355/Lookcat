@@ -57,6 +57,7 @@ class GraphQLService {
     List<String>? media,
     String? parentID, // 댓글인 경우 부모 포스트 ID
     String? userType,
+    String? authorHandle, // cat 포스트 등 작성 주체 핸들을 명시적으로 전달
   }) async {
     print('GraphQL mutation: ');
 
@@ -98,6 +99,9 @@ class GraphQLService {
 
     if (userType != null) {
       inputData['userType'] = userType;
+    }
+    if (authorHandle != null && authorHandle.isNotEmpty) {
+      inputData['user'] = authorHandle;
     }
 
     final options = MutationOptions(
