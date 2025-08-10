@@ -4,6 +4,7 @@ import 'package:lookcat_flutter/features/feed/view/feed_page.dart';
 import 'package:lookcat_flutter/features/notification/view/notification_page.dart';
 import 'package:lookcat_flutter/features/profile/view/my_section_page.dart';
 import 'package:lookcat_flutter/features/home/widgets/animated_bottom_navigation.dart';
+import 'package:lookcat_flutter/features/notification/services/push_notification_service.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -37,6 +38,15 @@ class _HomePageState extends State<HomePage> {
         _currentIndex = index;
       });
     }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // 로그인 완료 후 홈 진입 시점에서 한 번 더 등록 시도 (토큰 레이스 대비)
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await PushNotificationService().registerIfLoggedIn();
+    });
   }
 
   void _onScroll(double offset) {

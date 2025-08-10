@@ -1,9 +1,10 @@
 import 'dart:convert';
-import 'package:firebase_core/firebase_core.dart';
+import 'dart:io';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:graphql_flutter/graphql_flutter.dart';
 import 'notification_service.dart';
+import 'package:lookcat_flutter/core/session/user_session.dart';
 import 'background_message_handler.dart';
 
 class PushNotificationService {
@@ -11,6 +12,7 @@ class PushNotificationService {
   final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
   late NotificationService _notificationService;
+  bool _initialized = false;
 
   // 싱글톤 패턴
   static final PushNotificationService _instance =
@@ -20,10 +22,45 @@ class PushNotificationService {
 
   Future<void> initialize(GraphQLClient client) async {
     _notificationService = NotificationService(client);
+    print('[PushNotification] initialize called');
     await _setupFirebaseMessaging();
     await _setupLocalNotifications();
     await _requestPermissions();
-    await _getTokenAndRegister();
+    // 앱 시작 시에는 토큰 등록을 지연시킨다. (로그인 이후 별도 호출)
+    _initialized = true;
+  }
+
+  // 로그인 성공 시점에서만 호출되는 지연 등록 함수
+  Future<bool> registerIfLoggedIn({int retry = 3}) async {
+    if (!_initialized) {
+      print('[PushNotification] registerIfLoggedIn called before initialize');
+      return false;
+    }
+
+    await UserSession.instance.refreshFromStorage();
+    final handle = UserSession.instance.currentUserHandle;
+    if (handle == null || handle.isEmpty) {
+      print('[PushNotification] Skip register: empty user handle');
+      return false;
+    }
+
+    // FCM 토큰은 초기화 직후 null인 경우가 있어 재시도
+    int attempt = 0;
+    while (attempt < retry) {
+      try {
+        print(
+          '[PushNotification] attempting token register, attempt=${attempt + 1}',
+        );
+        await _getTokenAndRegister();
+        return true;
+      } catch (e) {
+        attempt += 1;
+        print('[PushNotification] register attempt $attempt failed: $e');
+        if (attempt >= retry) break;
+        await Future.delayed(const Duration(seconds: 2));
+      }
+    }
+    return false;
   }
 
   Future<void> _setupFirebaseMessaging() async {
@@ -80,19 +117,26 @@ class PushNotificationService {
       // FCM 토큰 가져오기
       String? token = await _firebaseMessaging.getToken();
 
-      if (token != null) {
-        print('FCM Token: $token');
+      if (token != null && token.isNotEmpty) {
+        final platform = Platform.isAndroid
+            ? 'android'
+            : Platform.isIOS
+            ? 'ios'
+            : 'flutter';
+        print('[PushNotification] FCM Token: $token, platform: $platform');
 
         // 서버에 토큰 등록
         await _notificationService.registerDeviceToken(
           deviceToken: token,
-          platform: 'flutter',
+          platform: platform,
         );
 
-        print('Device token registered successfully');
+        print('[PushNotification] Device token registered successfully');
+      } else {
+        print('[PushNotification] FCM token is null/empty');
       }
     } catch (e) {
-      print('Failed to get FCM token or register: $e');
+      print('[PushNotification] Failed to get FCM token or register: $e');
     }
   }
 
@@ -123,7 +167,7 @@ class PushNotificationService {
 
   void _navigateToNotification(Map<String, dynamic> data) {
     // 알림 데이터에 따라 적절한 페이지로 이동
-    final type = data['type'] as String?;
+    // final type = data['type'] as String?; // reserved for future routing
     final postId = data['post_id'] as String?;
 
     if (postId != null) {

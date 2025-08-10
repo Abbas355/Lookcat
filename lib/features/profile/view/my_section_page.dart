@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:lookcat_flutter/features/camera/view/camera_page.dart';
 import 'package:lookcat_flutter/features/my_cat/view/my_cat_page.dart';
 import 'package:lookcat_flutter/features/profile/view/user_profile_page.dart';
 import 'package:lookcat_flutter/features/profile/widgets/animated_bottom_navigation.dart';
@@ -8,6 +7,9 @@ import 'package:lookcat_flutter/features/house/view/house_page.dart';
 import 'package:lookcat_flutter/features/home/view/home_page.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:lookcat_flutter/core/session/user_session.dart';
+import 'package:lookcat_flutter/main.dart';
+import 'package:lookcat_flutter/features/notification/services/push_notification_service.dart';
 
 class MySectionPage extends StatefulWidget {
   const MySectionPage({super.key});
@@ -98,6 +100,37 @@ class _MySectionPageState extends State<MySectionPage> {
     );
   }
 
+  Future<void> _handleLogout() async {
+    try {
+      // 서버에서 디바이스 토큰 해제 시도
+      try {
+        await PushNotificationService().unregisterToken();
+      } catch (_) {}
+
+      // 보안 저장소/SharedPreferences 정리
+      final storage = const FlutterSecureStorage();
+      await storage.deleteAll();
+
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.clear();
+
+      // 세션 리셋
+      UserSession.instance.reset();
+
+      if (!mounted) return;
+      // 로그인 초기 화면으로 이동 (전체 스택 제거)
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (context) => const MainLoginPage()),
+        (route) => false,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('로그아웃 실패: $e')));
+    }
+  }
+
   void _onProfileScroll(double offset) {
     if (_isScrolling) return; // 중복 스크롤 이벤트 방지
 
@@ -158,6 +191,19 @@ class _MySectionPageState extends State<MySectionPage> {
           ),
         ),
         centerTitle: true,
+        actions: [
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.more_horiz, color: Color(0xFF1F2937)),
+            onSelected: (value) async {
+              if (value == 'logout') {
+                await _handleLogout();
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'logout', child: Text('로그아웃')),
+            ],
+          ),
+        ],
       ),
       body: IndexedStack(
         index: _currentIndex,

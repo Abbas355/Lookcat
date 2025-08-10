@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:intl/intl.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:lookcat_flutter/core/session/user_session.dart';
 import '../models/post.dart';
 import '../view/post_detail_page.dart';
 import 'package:lookcat_flutter/features/profile/view/user_profile_page.dart';
+import 'package:lookcat_flutter/features/my_cat/view/cat_profile_page.dart';
 import 'package:share_plus/share_plus.dart';
 // import 'package:lookcat_flutter/services/media_api_service.dart';
 import 'post_bottom_sheet.dart';
+import 'post_header.dart';
+import 'post_media_grid.dart';
+import 'post_action_bar.dart';
 
 class PostCard extends StatefulWidget {
   final Post post;
@@ -45,10 +48,12 @@ class PostCard extends StatefulWidget {
 
 class _PostCardState extends State<PostCard> {
   // final MediaApiService _mediaService = MediaApiService();
-  final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
+  // UserSession 도입으로 직접 저장소 접근은 제거
   String? _mediaUrl;
   // bool _isLoadingMedia = false;
   bool? _isOwnPost; // 자신의 포스트인지 확인
+  // kept for compatibility; actions moved to PostActionBar/PostHeader
+  // ignore: unused_field
   final PostBottomSheet _bottomSheet = PostBottomSheet();
 
   @override
@@ -60,10 +65,17 @@ class _PostCardState extends State<PostCard> {
 
   Future<void> _checkIfOwnPost() async {
     try {
-      final currentUserHandle = await _secureStorage.read(key: 'userHandle');
-      if (currentUserHandle != null && mounted) {
+      await UserSession.instance.ensureInitialized();
+      await UserSession.instance.refreshOwnedCatsIfStale(
+        const Duration(minutes: 5),
+      );
+      final isOwn = UserSession.instance.isOwnHandle(
+        widget.post.userHandle,
+        widget.post.userType,
+      );
+      if (mounted) {
         setState(() {
-          _isOwnPost = currentUserHandle == widget.post.userHandle;
+          _isOwnPost = isOwn;
         });
       }
     } catch (e) {
@@ -162,13 +174,26 @@ class _PostCardState extends State<PostCard> {
 
   void _navigateToProfile(BuildContext context) {
     if (ModalRoute.of(context)?.settings.name == '/profile') return;
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) =>
-            UserProfilePage(userHandle: widget.post.userHandle),
-        settings: const RouteSettings(name: '/profile'),
-      ),
-    );
+    final userType = widget.post.userType.toLowerCase();
+    print('userType!!!!!!!!: $userType');
+    if (userType == 'cat') {
+      print('cat profile');
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (context) =>
+              CatProfilePage(catHandle: widget.post.userHandle),
+          settings: const RouteSettings(name: '/cat-profile'),
+        ),
+      );
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (context) =>
+              UserProfilePage(userHandle: widget.post.userHandle),
+          settings: const RouteSettings(name: '/profile'),
+        ),
+      );
+    }
   }
 
   void _handleCommentTap() {
@@ -328,57 +353,15 @@ class _PostCardState extends State<PostCard> {
     Color textColor,
     Color? secondaryTextColor,
   ) {
-    return GestureDetector(
-      onTap: () => _handleProfileTap(context),
-      child: Row(
-        children: [
-          Expanded(
-            child: RichText(
-              overflow: TextOverflow.ellipsis,
-              text: TextSpan(
-                style: DefaultTextStyle.of(context).style,
-                children: [
-                  TextSpan(
-                    text: widget.post.nickname,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: widget.type == PostType.reply ? 14 : 15,
-                      color: textColor,
-                      fontFamily: 'Roboto Mono',
-                    ),
-                  ),
-                  TextSpan(
-                    text: ' ${widget.post.userHandle}',
-                    style: TextStyle(
-                      fontSize: widget.type == PostType.reply ? 14 : 15,
-                      color: secondaryTextColor,
-                      fontFamily: 'Roboto Mono',
-                    ),
-                  ),
-                  TextSpan(
-                    text: ' · ${widget.post.timeAgo}',
-                    style: TextStyle(
-                      fontSize: widget.type == PostType.reply ? 14 : 15,
-                      color: secondaryTextColor,
-                      fontFamily: 'Roboto Mono',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          if (_isOwnPost != null)
-            _bottomSheet.optionIcon(
-              context,
-              post: widget.post,
-              isOwnPost: _isOwnPost ?? false,
-              onDelete: widget.onDelete,
-              onReport: widget.onReport,
-              onShare: widget.onShare,
-            ),
-        ],
-      ),
+    return PostHeader(
+      post: widget.post,
+      textColor: textColor,
+      secondaryTextColor: secondaryTextColor,
+      isOwnPostFlag: _isOwnPost,
+      onDelete: widget.onDelete,
+      onReport: widget.onReport,
+      onShare: widget.onShare,
+      onProfileTap: () => _handleProfileTap(context),
     );
   }
 
@@ -387,257 +370,29 @@ class _PostCardState extends State<PostCard> {
 
   Widget _buildMediaGrid() {
     final mediaList = widget.post.media!;
-
-    if (mediaList.isEmpty) return const SizedBox.shrink();
-
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: mediaList.length == 1 ? 1 : 2,
-        crossAxisSpacing: 4,
-        mainAxisSpacing: 4,
-        childAspectRatio: widget.type == PostType.reply ? 1.5 : 1,
-      ),
-      itemCount: widget.type == PostType.reply && mediaList.length > 2
-          ? 2
-          : mediaList.length,
-      itemBuilder: (context, index) {
-        final media = mediaList[index];
-
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: Stack(
-            children: [
-              if (media.type == MediaType.image)
-                media.url.isNotEmpty
-                    ? CachedNetworkImage(
-                        imageUrl: media.url,
-                        fit: BoxFit.cover,
-                        width: double.infinity,
-                        height: double.infinity,
-                        placeholder: (context, url) => Container(
-                          color: Colors.grey[200],
-                          child: const Center(
-                            child: CircularProgressIndicator(
-                              color: Color(0xFF87E419),
-                            ),
-                          ),
-                        ),
-                        errorWidget: (context, url, error) {
-                          print(
-                            'Image load error for URL: $url, Error: $error',
-                          );
-                          return Container(
-                            color: Colors.grey[200],
-                            child: Center(
-                              child: Icon(
-                                Icons.error_outline,
-                                color: Colors.grey,
-                                size: widget.type == PostType.reply ? 24 : 32,
-                              ),
-                            ),
-                          );
-                        },
-                      )
-                    : Container(
-                        width: double.infinity,
-                        height: double.infinity,
-                        color: Colors.grey[200],
-                        child: Center(
-                          child: Icon(
-                            Icons.error_outline,
-                            color: Colors.grey,
-                            size: widget.type == PostType.reply ? 24 : 32,
-                          ),
-                        ),
-                      )
-              else
-                Container(
-                  width: double.infinity,
-                  height: double.infinity,
-                  color: Colors.black,
-                  child: Stack(
-                    children: [
-                      if (media.thumbnailUrl != null &&
-                          media.thumbnailUrl!.isNotEmpty)
-                        CachedNetworkImage(
-                          imageUrl: media.thumbnailUrl!,
-                          fit: BoxFit.cover,
-                          width: double.infinity,
-                          height: double.infinity,
-                          errorWidget: (context, url, error) {
-                            print(
-                              'Image load error for URL: $url, Error: $error',
-                            );
-                            return Container(
-                              color: Colors.grey[200],
-                              child: Center(
-                                child: Icon(
-                                  Icons.error_outline,
-                                  color: Colors.grey,
-                                  size: widget.type == PostType.reply ? 24 : 32,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      Center(
-                        child: Container(
-                          padding: EdgeInsets.all(
-                            widget.type == PostType.reply ? 6 : 8,
-                          ),
-                          decoration: const BoxDecoration(
-                            color: Colors.black54,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Icons.play_arrow,
-                            color: Colors.white,
-                            size: widget.type == PostType.reply ? 20 : 24,
-                          ),
-                        ),
-                      ),
-                      if (media.duration != null)
-                        Positioned(
-                          bottom: widget.type == PostType.reply ? 4 : 8,
-                          right: widget.type == PostType.reply ? 4 : 8,
-                          child: Container(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: widget.type == PostType.reply ? 4 : 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.black54,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              _formatDuration(media.duration!),
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: widget.type == PostType.reply
-                                    ? 9
-                                    : 10,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        );
-      },
+    return PostMediaGrid(
+      mediaList: mediaList,
+      isReply: widget.type == PostType.reply,
     );
-  }
-
-  String _formatDuration(int seconds) {
-    final minutes = seconds ~/ 60;
-    final remainingSeconds = seconds % 60;
-    return '${minutes}:${remainingSeconds.toString().padLeft(2, '0')}';
   }
 
   Widget _buildActionBar(BuildContext context, Color? secondaryTextColor) {
     final iconSize = widget.type == PostType.reply ? 16.0 : 18.0;
     final fontSize = widget.type == PostType.reply ? 12.0 : 13.0;
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        _buildActionButton(
-          context: context,
-          icon: Icons.chat_bubble_outline,
-          label: _formatCount(widget.post.comments),
-          onTap: () => _handleCommentTap(),
-          color: secondaryTextColor,
-          iconSize: iconSize,
-          fontSize: fontSize,
-        ),
-        GestureDetector(
-          onTap: () async {
-            await _bottomSheet.openRepostSheet(
-              context,
-              post: widget.post,
-              onRepost: widget.onRetweet,
-            );
-          },
-          child: _buildActionButton(
-            context: context,
-            icon: Icons.repeat,
-            label: _formatCount(widget.post.shares),
-            onTap: () async {
-              await _bottomSheet.openRepostSheet(
-                context,
-                post: widget.post,
-                onRepost: widget.onRetweet,
-              );
-            },
-            color: widget.post.isRetweeted
-                ? const Color(0xFF87E419)
-                : secondaryTextColor,
-            iconSize: iconSize,
-            fontSize: fontSize,
-          ),
-        ),
-        _buildActionButton(
-          context: context,
-          icon: widget.post.isLiked ? Icons.favorite : Icons.favorite_border,
-          label: _formatCount(widget.post.likes),
-          color: widget.post.isLiked ? Colors.pink : secondaryTextColor,
-          onTap: () => widget.onLike(widget.post.postID),
-          iconSize: iconSize,
-          fontSize: fontSize,
-        ),
-        _buildActionButton(
-          context: context,
-          icon: Icons.ios_share_outlined,
-          onTap: () => _handleShare(),
-          color: secondaryTextColor,
-          iconSize: iconSize,
-          fontSize: fontSize,
-        ),
-      ],
+    return PostActionBar(
+      post: widget.post,
+      secondaryTextColor: secondaryTextColor,
+      iconSize: iconSize,
+      fontSize: fontSize,
+      onComment: (id) => _handleCommentTap(),
+      onRetweet: widget.onRetweet,
+      onLike: (id) => widget.onLike(id),
+      onShare: _handleShare,
     );
   }
 
-  String _formatCount(int count) {
-    // 0도 표시되도록 수정
-    if (count < 1000) return count.toString();
-    return NumberFormat.compact().format(count);
-  }
-
-  Widget _buildActionButton({
-    required BuildContext context,
-    required IconData icon,
-    String? label,
-    Color? color,
-    required VoidCallback onTap,
-    double iconSize = 18.0,
-    double fontSize = 13.0,
-  }) {
-    final effectiveColor = color ?? Colors.grey[600];
-    return GestureDetector(
-      onTap: onTap,
-      child: Row(
-        children: [
-          Icon(icon, color: effectiveColor, size: iconSize),
-          if (label != null && label.isNotEmpty) ...[
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                color: effectiveColor,
-                fontSize: fontSize,
-                fontFamily: 'Roboto Mono',
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
+  // legacy: removed local action button builder (moved to PostActionBar)
 
   void _handleShare() {
     final contentPreview = widget.post.content.length > 140

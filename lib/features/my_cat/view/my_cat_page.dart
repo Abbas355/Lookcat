@@ -4,6 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../services/graphql_service.dart';
 import '../../../services/media_api_service.dart';
+import 'package:lookcat_flutter/core/session/user_session.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'cat_profile_page.dart';
 
@@ -369,6 +370,9 @@ class MyCatPageState extends State<MyCatPage> {
                                     Navigator.pop(context);
                                     // 등록 후 목록 새로고침
                                     await _loadCats();
+                                    // 세션의 소유 고양이 목록을 최신으로 동기화
+                                    await UserSession.instance
+                                        .refreshOwnedCatsFromNetwork();
                                     // 성공 메시지 표시
                                     if (mounted) {
                                       ScaffoldMessenger.of(

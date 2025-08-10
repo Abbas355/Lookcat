@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:graphql_flutter/graphql_flutter.dart';
 import '../models/notification_model.dart';
@@ -14,7 +15,8 @@ class NotificationPage extends StatefulWidget {
   State<NotificationPage> createState() => _NotificationPageState();
 }
 
-class _NotificationPageState extends State<NotificationPage> {
+class _NotificationPageState extends State<NotificationPage>
+    with WidgetsBindingObserver {
   late NotificationService _notificationService;
   final GraphQLService _graphQLService = GraphQLService();
   List<NotificationModel> _notifications = [];
@@ -25,6 +27,7 @@ class _NotificationPageState extends State<NotificationPage> {
   String _errorMessage = '';
   bool _isInitialized = false;
   int _unreadCount = 0;
+  Timer? _pollTimer;
   final Map<String, String?> _handleToNickname = {};
   final Map<String, String?> _handleToProfileImg = {};
   final Map<String, Map<String, dynamic>> _postMetaById = {};
@@ -34,6 +37,12 @@ class _NotificationPageState extends State<NotificationPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // 주기적 새로고침 (백그라운드 업데이트 보강)
+    _pollTimer = Timer.periodic(const Duration(seconds: 60), (_) {
+      _loadNotifications(silent: true);
+      _loadUnreadCount();
+    });
   }
 
   @override
@@ -41,14 +50,27 @@ class _NotificationPageState extends State<NotificationPage> {
     super.didChangeDependencies();
     if (!_isInitialized) {
       _initializeService();
-      // TODO: 실제 로그인 상태 체크 로직 추가 필요
-      // 임시로 로그인 상태라고 가정하고 로드
-      // if (_isUserLoggedIn()) {
       _loadNotifications();
       _loadUnreadCount();
-      // }
       _isInitialized = true;
     }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    super.didChangeAppLifecycleState(state);
+    if (state == AppLifecycleState.resumed) {
+      // 포그라운드 복귀 시 강제 새로고침
+      _loadNotifications(silent: true);
+      _loadUnreadCount();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _pollTimer?.cancel();
+    super.dispose();
   }
 
   void _initializeService() {
@@ -64,21 +86,25 @@ class _NotificationPageState extends State<NotificationPage> {
     }
   }
 
-  Future<void> _loadNotifications() async {
+  Future<void> _loadNotifications({bool silent = false}) async {
     try {
-      setState(() {
-        _isLoading = true;
-        _hasError = false;
-      });
+      if (!silent) {
+        setState(() {
+          _isLoading = true;
+          _hasError = false;
+        });
+      }
 
+      print('[Notification] fetching notifications...');
       final connection = await _notificationService.getNotifications();
 
       if (mounted) {
         setState(() {
           _notifications = connection.notifications;
-          _isLoading = false;
+          if (!silent) _isLoading = false;
         });
       }
+      print('[Notification] fetched ${_notifications.length} items');
 
       // 그룹핑 후 표시 리스트 갱신
       _groupNotifications();
@@ -91,7 +117,7 @@ class _NotificationPageState extends State<NotificationPage> {
         setState(() {
           _hasError = true;
           _errorMessage = '알림을 불러오는데 실패했습니다.\n로그인이 필요할 수 있습니다.';
-          _isLoading = false;
+          if (!silent) _isLoading = false;
         });
       }
     }

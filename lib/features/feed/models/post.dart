@@ -3,6 +3,7 @@ class Post {
   final String? parentID;
   final String nickname;
   final String userHandle;
+  final String userType;
   final String? profileImg;
   final String content;
   final String type;
@@ -22,6 +23,7 @@ class Post {
     this.parentID, // 댓글인 경우에만 값이 있음
     required this.nickname,
     required this.userHandle,
+    required this.userType,
     this.profileImg,
     required this.content,
     required this.type,
@@ -72,6 +74,7 @@ class Post {
       parentID: json['parentID'], // 댓글인 경우에만 값이 있음
       nickname: json['nickname'] ?? '',
       userHandle: json['userHandle'] ?? '',
+      userType: json['userType'] ?? '',
       profileImg: json['profileImg'] ?? '',
       content: json['content'] ?? '',
       type: json['type'] ?? '',
@@ -92,6 +95,7 @@ class Post {
       'parentID': parentID,
       'nickname': nickname,
       'userHandle': userHandle,
+      'userType': userType,
       'profileImg': profileImg,
       'content': content,
       'type': type,

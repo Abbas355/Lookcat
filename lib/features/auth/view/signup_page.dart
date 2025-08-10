@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'login_page.dart';
+import 'package:lookcat_flutter/core/session/user_session.dart';
+import 'package:lookcat_flutter/features/notification/services/push_notification_service.dart';
 import '../service/auth_api_service.dart';
 import '../../home/view/home_page.dart';
 
@@ -45,6 +47,10 @@ class _SignUpPageState extends State<SignUpPage> {
         _isLoading = false;
       });
       if (success) {
+        try {
+          await UserSession.instance.ensureInitialized();
+          await PushNotificationService().registerIfLoggedIn();
+        } catch (_) {}
         Navigator.of(context).pushAndRemoveUntil(
           MaterialPageRoute(builder: (context) => const HomePage()),
           (route) => false,

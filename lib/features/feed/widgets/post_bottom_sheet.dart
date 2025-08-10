@@ -12,6 +12,7 @@ class PostBottomSheet {
     void Function(String)? onDelete,
     void Function(String)? onReport,
     void Function(String)? onShare,
+    required bool isOwnCatPost,
   }) {
     return IconButton(
       icon: const Icon(Icons.more_horiz, size: 20),
@@ -21,6 +22,7 @@ class PostBottomSheet {
           context,
           post: post,
           isOwnPost: isOwnPost,
+          isOwnCatPost: isOwnCatPost,
           onDelete: onDelete,
           onReport: onReport,
           onShare: onShare,
@@ -39,6 +41,7 @@ class PostBottomSheet {
     void Function(String)? onDelete,
     void Function(String)? onReport,
     void Function(String)? onShare,
+    required bool isOwnCatPost,
   }) async {
     await showModalBottomSheet(
       context: context,
@@ -89,7 +92,7 @@ class PostBottomSheet {
                 },
                 isPrimary: true,
               ),
-              if (isOwnPost)
+              if (isOwnPost || isOwnCatPost)
                 _row(
                   context,
                   icon: Icons.delete_outline,

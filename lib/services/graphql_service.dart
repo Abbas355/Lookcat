@@ -1,4 +1,5 @@
 import 'package:graphql_flutter/graphql_flutter.dart';
+import 'package:lookcat_flutter/core/constants/endpoints.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:lookcat_flutter/features/feed/models/post.dart';
 
@@ -7,9 +8,7 @@ class GraphQLService {
   // static final HttpLink httpLink = HttpLink('http://10.0.2.2:1574/hpdf/query'); // Android 에뮬레이터용
   // static final HttpLink httpLink = HttpLink('http://localhost:1574/hpdf/query'); // iOS 시뮬레이터용
   // static final HttpLink httpLink = HttpLink('http://192.168.1.100:1574/hpdf/query'); // 실제 디바이스용
-  static final HttpLink httpLink = HttpLink(
-    'https://lookcat.com/hpdf/query',
-  ); // 프로덕션용
+  static final HttpLink httpLink = HttpLink(Endpoints.graphqlUrl);
   static final _secureStorage = const FlutterSecureStorage();
 
   // 프로필 이미지 캐싱을 위한 정적 맵
@@ -137,6 +136,7 @@ class GraphQLService {
         postID
         parentID
         userHandle
+        userType
         nickname
         profileImg
         content
@@ -191,6 +191,7 @@ class GraphQLService {
         postID
         parentID
         userHandle
+        userType
         nickname
         profileImg
         content
@@ -248,6 +249,7 @@ class GraphQLService {
         postID
         parentID  
         userHandle
+        userType
         nickname
         profileImg
         type
@@ -306,6 +308,7 @@ class GraphQLService {
         parentID
         hash
         userHandle
+        userType
         nickname
         profileImg
         content
@@ -360,6 +363,7 @@ class GraphQLService {
         postID
         parentID
         userHandle
+        userType
         nickname
         profileImg
         type

@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:graphql_flutter/graphql_flutter.dart';
 import '../models/notification_model.dart';
 
@@ -12,6 +11,9 @@ class NotificationService {
     int limit = 20,
     int offset = 0,
   }) async {
+    print(
+      '[NotificationService] getNotifications(limit: $limit, offset: $offset)',
+    );
     const String query = '''
       query GetNotifications(\$limit: Int, \$offset: Int) {
         notifications(limit: \$limit, offset: \$offset) {
@@ -36,10 +38,15 @@ class NotificationService {
       QueryOptions(
         document: gql(query),
         variables: {'limit': limit, 'offset': offset},
+        fetchPolicy: FetchPolicy.networkOnly,
+        errorPolicy: ErrorPolicy.all,
       ),
     );
 
     if (result.hasException) {
+      print(
+        '[NotificationService] getNotifications error: ${result.exception}',
+      );
       throw Exception('Failed to fetch notifications: ${result.exception}');
     }
 
@@ -49,6 +56,7 @@ class NotificationService {
 
   // 읽지 않은 알림 개수 조회
   Future<int> getUnreadCount() async {
+    print('[NotificationService] getUnreadCount');
     const String query = '''
       query GetUnreadCount {
         unreadNotificationCount {
@@ -57,9 +65,16 @@ class NotificationService {
       }
     ''';
 
-    final result = await _client.query(QueryOptions(document: gql(query)));
+    final result = await _client.query(
+      QueryOptions(
+        document: gql(query),
+        fetchPolicy: FetchPolicy.networkOnly,
+        errorPolicy: ErrorPolicy.all,
+      ),
+    );
 
     if (result.hasException) {
+      print('[NotificationService] getUnreadCount error: ${result.exception}');
       throw Exception('Failed to fetch unread count: ${result.exception}');
     }
 
@@ -120,6 +135,7 @@ class NotificationService {
     required String deviceToken,
     required String platform,
   }) async {
+    print('[NotificationService] registerDeviceToken start');
     const String mutation = '''
       mutation RegisterDeviceToken(\$input: RegisterDeviceTokenInput!) {
         registerDeviceToken(input: \$input)
@@ -136,9 +152,13 @@ class NotificationService {
     );
 
     if (result.hasException) {
+      print(
+        '[NotificationService] registerDeviceToken error: ${result.exception}',
+      );
       throw Exception('Failed to register device token: ${result.exception}');
     }
 
+    print('[NotificationService] registerDeviceToken ok');
     return result.data!['registerDeviceToken'] as bool;
   }
 
@@ -158,9 +178,13 @@ class NotificationService {
     );
 
     if (result.hasException) {
+      print(
+        '[NotificationService] unregisterDeviceToken error: ${result.exception}',
+      );
       throw Exception('Failed to unregister device token: ${result.exception}');
     }
 
+    print('[NotificationService] unregisterDeviceToken ok');
     return result.data!['unregisterDeviceToken'] as bool;
   }
 }

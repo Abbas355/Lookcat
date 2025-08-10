@@ -3,10 +3,11 @@ import 'package:flutter/services.dart';
 import 'dart:ui';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:graphql_flutter/graphql_flutter.dart';
+import 'core/constants/endpoints.dart';
+import 'core/session/user_session.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'widgets/cat_carousel.dart';
 import 'features/auth/view/signup_page.dart';
-import 'features/auth/view/login_page.dart';
 import 'features/notification/services/push_notification_service.dart';
 
 void main() async {
@@ -56,7 +57,7 @@ class _MyAppState extends State<MyApp> {
 
   Future<void> _initializeApp() async {
     // GraphQL 클라이언트 설정
-    final HttpLink httpLink = HttpLink('http://10.0.2.2:1574/hpdf/query');
+    final HttpLink httpLink = HttpLink(Endpoints.graphqlUrl);
     const _secureStorage = FlutterSecureStorage();
 
     // Auth 링크 설정 - 실제 저장된 토큰 사용
@@ -87,12 +88,21 @@ class _MyAppState extends State<MyApp> {
       ),
     );
 
-    // 푸시 알림 서비스 초기화
+    // 푸시 알림 서비스 초기화 (로그인 이후 토큰 등록은 별도 수행)
     try {
       await PushNotificationService().initialize(client.value);
       print('✅ 푸시 알림 서비스 초기화 성공');
     } catch (e) {
       print('❌ 푸시 알림 서비스 초기화 실패: $e');
+    }
+
+    // UserSession 초기화 (보안 저장소에서 1회 로드)
+    try {
+      await UserSession.instance.ensureInitialized();
+      // 앱 시작 시 1회 소유 고양이 목록 동기화 (세션/스토리지 모두 반영)
+      await UserSession.instance.refreshOwnedCatsFromNetwork();
+    } catch (e) {
+      print('UserSession 초기화 실패: $e');
     }
 
     setState(() {

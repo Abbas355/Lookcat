@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import 'signup_page.dart';
 import '../../home/view/home_page.dart';
 import '../service/auth_api_service.dart';
+import 'package:lookcat_flutter/core/session/user_session.dart';
+import 'package:lookcat_flutter/features/notification/services/push_notification_service.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -40,7 +42,11 @@ class _LoginPageState extends State<LoginPage> {
       );
       print('token@@@@@@@@@: $token');
 
-      // 2) 로그인 성공 → HomePage로 이동
+      // 2) 세션 보강 및 푸시 토큰 지연 등록
+      await UserSession.instance.refreshFromStorage();
+      await PushNotificationService().registerIfLoggedIn();
+
+      // 3) 로그인 성공 → HomePage로 이동
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const HomePage()),
         (route) => false,
