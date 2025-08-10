@@ -36,6 +36,11 @@ class GraphQLService {
     }
   }
 
+  // 외부에서 사용할 수 있는 프로필 이미지 URL 조회 API (캐시 적용)
+  Future<String?> getProfileImageUrlByHandle(String userHandle) async {
+    return _getProfileImage(userHandle);
+  }
+
   static Future<GraphQLClient> getClient() async {
     final token = await _secureStorage.read(key: 'jwt_token');
     // print('Token:');
@@ -786,5 +791,142 @@ class GraphQLService {
       print('STACK: $stack');
       rethrow;
     }
+  }
+
+  // ===== Donation & Care =====
+
+  Future<Map<String, dynamic>> getCatAccount({
+    required String catHandle,
+  }) async {
+    const query = r'''
+      query GetCatAccount($catHandle: String!) {
+        getCatAccount(catHandle: $catHandle) {
+          catHandle
+          pointBalance
+          adRevenueTotal
+          monthEarned
+          updatedAt
+        }
+      }
+    ''';
+    final client = await getClient();
+    final res = await client.query(
+      QueryOptions(document: gql(query), variables: {"catHandle": catHandle}),
+    );
+    if (res.hasException) {
+      throw Exception(res.exception.toString());
+    }
+    return Map<String, dynamic>.from(res.data!["getCatAccount"] as Map);
+  }
+
+  Future<Map<String, dynamic>> donatePoints({
+    required String catHandle,
+    required double amount,
+  }) async {
+    const mutation = r'''
+      mutation DonatePoints($input: DonatePointsInput!) {
+        donatePoints(input: $input) {
+          catHandle
+          pointBalance
+          adRevenueTotal
+          monthEarned
+          updatedAt
+        }
+      }
+    ''';
+    final client = await getClient();
+    final res = await client.mutate(
+      MutationOptions(
+        document: gql(mutation),
+        variables: {
+          "input": {"catHandle": catHandle, "amount": amount},
+        },
+      ),
+    );
+    if (res.hasException) {
+      throw Exception(res.exception.toString());
+    }
+    return Map<String, dynamic>.from(res.data!["donatePoints"] as Map);
+  }
+
+  Future<Map<String, dynamic>> submitCare({
+    required String catHandle,
+    required List<String> mediaUrls,
+    String? description,
+  }) async {
+    const mutation = r'''
+      mutation SubmitCare($input: SubmitCareInput!) {
+        submitCare(input: $input) {
+          id
+          catHandle
+          ownerHandle
+          mediaUrls
+          description
+          status
+          aiScore
+          qualityScore
+          diversityScore
+          fraudScore
+          createdAt
+        }
+      }
+    ''';
+    final client = await getClient();
+    final res = await client.mutate(
+      MutationOptions(
+        document: gql(mutation),
+        variables: {
+          "input": {
+            "catHandle": catHandle,
+            "mediaUrls": mediaUrls,
+            if (description != null) "description": description,
+          },
+        },
+      ),
+    );
+    if (res.hasException) {
+      throw Exception(res.exception.toString());
+    }
+    return Map<String, dynamic>.from(res.data!["submitCare"] as Map);
+  }
+
+  Future<List<Map<String, dynamic>>> listCareVerifications({
+    required String catHandle,
+    String? status, // "PENDING" | "APPROVED" | "REJECTED"
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    const query = r'''
+      query ListCareVerifications($catHandle: String!, $status: CareStatus, $limit: Int, $offset: Int) {
+        listCareVerifications(catHandle: $catHandle, status: $status, limit: $limit, offset: $offset) {
+          id
+          catHandle
+          ownerHandle
+          mediaUrls
+          description
+          status
+          aiScore
+          qualityScore
+          diversityScore
+          fraudScore
+          createdAt
+        }
+      }
+    ''';
+    final vars = {
+      "catHandle": catHandle,
+      "limit": limit,
+      "offset": offset,
+      if (status != null) "status": status,
+    };
+    final client = await getClient();
+    final res = await client.query(
+      QueryOptions(document: gql(query), variables: vars),
+    );
+    if (res.hasException) {
+      throw Exception(res.exception.toString());
+    }
+    final List<dynamic> items = res.data?["listCareVerifications"] ?? [];
+    return items.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
 }

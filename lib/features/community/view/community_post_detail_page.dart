@@ -6,7 +6,7 @@ import '../models/community_comment.dart';
 import '../../../services/community_service.dart';
 import 'package:graphql_flutter/graphql_flutter.dart';
 import '../../../services/graphql_service.dart' as gqls;
-import '../../../services/graphql_service.dart' as gqls;
+import 'widgets/user_avatar.dart';
 
 class CommunityPostDetailPage extends StatefulWidget {
   final CommunityPost post;
@@ -29,7 +29,6 @@ class _CommunityPostDetailPageState extends State<CommunityPostDetailPage> {
   bool _showInlineToast = false; // A 영역에 표시할 일시 메시지
   String _inlineToastText = '';
   final Set<int> _hiddenReactionIndices = <int>{}; // 클릭 후 사라질 버튼 인덱스들(여러 개 가능)
-  String? _authorProfileImgUrl;
 
   // 상단 메트릭 로컬 상태(뷰/공감/댓글)
   int? _viewCount;
@@ -51,21 +50,7 @@ class _CommunityPostDetailPageState extends State<CommunityPostDetailPage> {
       _loadComments();
     }
 
-    // 작성자 프로필 이미지 로드 (익명 아닐 때만)
-    if (_authorProfileImgUrl == null &&
-        (widget.post.isAnonymous != true) &&
-        (widget.post.authorHandle != null)) {
-      gqls.GraphQLService()
-          .getUserProfile(userHandle: widget.post.authorHandle!)
-          .then((user) {
-            if (!mounted) return;
-            setState(() {
-              _authorProfileImgUrl = user != null
-                  ? user['profileImg'] as String?
-                  : null;
-            });
-          });
-    }
+    // 프로필 이미지는 재사용 위젯(UserAvatar)에서 개별적으로 로드함
   }
 
   Future<void> _loadComments() async {
@@ -277,34 +262,11 @@ class _CommunityPostDetailPageState extends State<CommunityPostDetailPage> {
           // 작성자 정보
           Row(
             children: [
-              (widget.post.isAnonymous == true)
-                  ? Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF87E419), Color(0xFF6BC91A)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(22),
-                      ),
-                      child: const Icon(
-                        Icons.person,
-                        color: Colors.white,
-                        size: 24,
-                      ),
-                    )
-                  : CircleAvatar(
-                      radius: 22,
-                      backgroundColor: Colors.grey[300],
-                      backgroundImage: _authorProfileImgUrl != null
-                          ? NetworkImage(_authorProfileImgUrl!)
-                          : null,
-                      child: _authorProfileImgUrl == null
-                          ? const Icon(Icons.person, color: Colors.white)
-                          : null,
-                    ),
+              UserAvatar(
+                isAnonymous: widget.post.isAnonymous == true,
+                userHandle: widget.post.authorHandle,
+                size: 44,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -1190,60 +1152,7 @@ class _CommunityPostDetailPageState extends State<CommunityPostDetailPage> {
     FocusScope.of(context).unfocus();
   }
 
-  void _showMoreOptions() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(top: 12, bottom: 20),
-                decoration: BoxDecoration(
-                  color: Colors.grey[300],
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              ListTile(
-                leading: const Icon(Icons.share, color: Color(0xFF87E419)),
-                title: const Text('공유하기'),
-                onTap: () {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('게시글을 공유했어요!'),
-                      backgroundColor: Color(0xFF87E419),
-                    ),
-                  );
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.report, color: Colors.red),
-                title: const Text('신고하기'),
-                onTap: () {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('신고가 접수되었어요'),
-                      backgroundColor: Colors.red,
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 16),
-            ],
-          ),
-        );
-      },
-    );
-  }
+  // 삭제(미사용) 모달 옵션 함수 제거
 
   void _openEditDialog() async {
     final titleController = TextEditingController(text: widget.post.title);

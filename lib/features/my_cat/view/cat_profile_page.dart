@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:lookcat_flutter/services/media_api_service.dart';
 import 'cat_profile_edit_page.dart';
 import 'create_cat_post_page.dart';
+import '../../care/view/care_submit_page.dart';
 
 class CatProfilePage extends StatefulWidget {
   final bool isEmbedded; // 다른 페이지에 임베드될 때 사용
@@ -557,10 +558,56 @@ class _CatProfilePageState extends State<CatProfilePage>
         body: body,
         floatingActionButton: _isProfileCheckComplete && _isOwnCat
             ? FloatingActionButton(
-                onPressed: () => _navigateToCreatePost(),
+                onPressed: () async {
+                  final catHandle =
+                      widget.catHandle ?? _catProfile?['cat_handle'] ?? '';
+                  if (catHandle.isEmpty) return;
+                  await showModalBottomSheet(
+                    context: context,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(16),
+                      ),
+                    ),
+                    builder: (ctx) {
+                      return SafeArea(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ListTile(
+                              leading: const Icon(Icons.post_add),
+                              title: const Text('게시글 작성'),
+                              onTap: () async {
+                                Navigator.pop(ctx);
+                                await _navigateToCreatePost();
+                              },
+                            ),
+                            ListTile(
+                              leading: const Icon(Icons.verified_user),
+                              title: const Text('케어 인증 업로드'),
+                              onTap: () async {
+                                Navigator.pop(ctx);
+                                await Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => CreateCatPostPage(
+                                      catHandle: catHandle,
+                                      catName:
+                                          _catProfile?['cat_name'] ?? '고양이',
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  );
+                },
                 backgroundColor: Colors.orange.shade400,
                 child: const Icon(Icons.add, color: Colors.white),
-                tooltip: '게시물 작성',
+                tooltip: '작성',
               )
             : null,
         floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
@@ -707,6 +754,30 @@ class _CatProfilePageState extends State<CatProfilePage>
                           color: const Color(0xFF87E419),
                           onTap: null,
                         ),
+                    ],
+                    if (_isProfileCheckComplete && _isOwnCat) ...[
+                      const SizedBox(width: 8),
+                      _buildChipButton(
+                        context,
+                        label: '케어 인증',
+                        color: const Color(0xFF87E419),
+                        onTap: () async {
+                          final catHandle =
+                              widget.catHandle ??
+                              _catProfile?['cat_handle'] ??
+                              '';
+                          if (catHandle.isEmpty) return;
+                          final result = await Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  CareSubmitPage(catHandle: catHandle),
+                            ),
+                          );
+                          if (result == true) {
+                            // 필요 시 새로고침 훅
+                          }
+                        },
+                      ),
                     ],
                   ],
                 ),

@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../models/post.dart';
 import '../view/post_detail_page.dart';
 import 'package:lookcat_flutter/features/profile/view/user_profile_page.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:lookcat_flutter/services/media_api_service.dart';
 
 class PostCard extends StatefulWidget {
@@ -686,17 +687,8 @@ class _PostCardState extends State<PostCard> {
         ),
         _buildActionButton(
           context: context,
-          icon: Icons.bar_chart,
-          label: _formatCount(widget.post.views),
-          onTap: () {},
-          color: secondaryTextColor,
-          iconSize: iconSize,
-          fontSize: fontSize,
-        ),
-        _buildActionButton(
-          context: context,
           icon: Icons.ios_share_outlined,
-          onTap: () => widget.onShare(widget.post.postID),
+          onTap: () => _handleShare(),
           color: secondaryTextColor,
           iconSize: iconSize,
           fontSize: fontSize,
@@ -706,7 +698,7 @@ class _PostCardState extends State<PostCard> {
   }
 
   String _formatCount(int count) {
-    if (count <= 0) return '';
+    // 0도 표시되도록 수정
     if (count < 1000) return count.toString();
     return NumberFormat.compact().format(count);
   }
@@ -740,5 +732,25 @@ class _PostCardState extends State<PostCard> {
         ],
       ),
     );
+  }
+
+  void _handleShare() {
+    final contentPreview = widget.post.content.length > 140
+        ? widget.post.content.substring(0, 140) + '…'
+        : widget.post.content;
+    final shareText = StringBuffer()
+      ..writeln(contentPreview)
+      ..writeln()
+      ..writeln('by ${widget.post.nickname}')
+      ..writeln('LookCat에서 보기')
+      ..writeln('post id: ${widget.post.postID}');
+
+    // 시스템 공유 시트 호출
+    Share.share(shareText.toString());
+
+    // 기존 콜백은 선택적으로 유지(분석/로깅용)
+    try {
+      widget.onShare(widget.post.postID);
+    } catch (_) {}
   }
 }

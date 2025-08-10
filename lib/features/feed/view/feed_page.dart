@@ -192,14 +192,7 @@ class _FeedPageState extends State<FeedPage> {
                     onRetweet: (postId) {
                       _handleRetweet(postId);
                     },
-                    onShare: (postId) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('공유 기능은 준비 중입니다.'),
-                          backgroundColor: Color(0xFF87E419),
-                        ),
-                      );
-                    },
+                    onShare: (postId) {},
                     onDelete: (postId) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
