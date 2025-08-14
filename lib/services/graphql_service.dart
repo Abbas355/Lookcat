@@ -162,13 +162,25 @@ class GraphQLService {
     final options = QueryOptions(
       document: gql(query),
       variables: count != null ? {'count': count} : {},
+      fetchPolicy: FetchPolicy.networkOnly,
+      errorPolicy: ErrorPolicy.all,
     );
 
     try {
       final client = await getClient();
-      final result = await client.query(options);
+      print('[GraphQLService] fetchPosts start (count: ${count ?? 'null'})');
+      final future = client.query(options);
+      final result = await future.timeout(
+        const Duration(seconds: 10),
+        onTimeout: () => QueryResult(
+          options: options,
+          source: QueryResultSource.network,
+          exception: OperationException(graphqlErrors: []),
+        ),
+      );
 
       if (result.hasException) {
+        print('[GraphQLService] fetchPosts error: ${result.exception}');
         throw Exception(result.exception.toString());
       }
       final List<dynamic> data = result.data?['getPost'] ?? [];
@@ -176,6 +188,7 @@ class GraphQLService {
       // 이제 GraphQL에서 직접 profileImg를 받아오므로 후처리 불필요
       List<Post> posts = data.map((json) => Post.fromJson(json)).toList();
 
+      print('[GraphQLService] fetchPosts ok: ${posts.length} items');
       return posts;
     } catch (e, stack) {
       print('GraphQL ERROR: $e');

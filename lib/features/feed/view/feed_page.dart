@@ -27,7 +27,7 @@ class _FeedPageState extends State<FeedPage> {
     setState(() {
       _isLoading = true;
     });
-    print('Loading posts...');
+    print('[FeedPage] Loading posts...');
     try {
       final posts = await _graphqlService.fetchPosts(count: 10);
       setState(() {
@@ -36,13 +36,15 @@ class _FeedPageState extends State<FeedPage> {
           ..addAll(posts);
         _isLoading = false;
       });
+      print('[FeedPage] Loaded ${posts.length} posts');
     } catch (e) {
       setState(() {
         _isLoading = false;
       });
+      print('[FeedPage] Load failed: $e');
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('피드 불러오기에 실패했습니다.')));
+      ).showSnackBar(SnackBar(content: Text('피드 불러오기에 실패했습니다: $e')));
     }
   }
 
