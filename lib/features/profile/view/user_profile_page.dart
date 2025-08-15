@@ -8,6 +8,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'user_profile_edit_page.dart';
 // import 'package:lookcat_flutter/services/media_api_service.dart';
 import 'follow_list_page.dart';
+import 'package:lookcat_flutter/features/profile/view/donation_management_page.dart';
+import 'user_donation_status_page.dart';
+import 'donation_page.dart';
 
 class UserProfilePage extends StatefulWidget {
   final bool isEmbedded; // 다른 페이지에 임베드될 때 사용
@@ -260,9 +263,26 @@ class _UserProfilePageState extends State<UserProfilePage>
                         if (result == true) {
                           await _loadUserProfile();
                         }
-                      } else if (value == 'sponsorship_settings') {
-                        // 후원 설정 페이지로 이동
-                        // TODO: 후원 설정 페이지 구현 후 연결
+                      } else if (value == 'donation_management') {
+                        // 모금 관리 페이지로 이동
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (context) => DonationManagementPage(
+                              userHandle: widget.userHandle,
+                              userName: _userProfile?['nickname'],
+                            ),
+                          ),
+                        );
+                      } else if (value == 'donation_status') {
+                        // 모금 현황 페이지로 이동
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (context) => UserDonationStatusPage(
+                              userHandle: widget.userHandle,
+                              userName: _userProfile?['nickname'],
+                            ),
+                          ),
+                        );
                       }
                     },
                     itemBuilder: (BuildContext context) {
@@ -278,12 +298,22 @@ class _UserProfilePageState extends State<UserProfilePage>
                           ),
                         ),
                         const PopupMenuItem<String>(
-                          value: 'sponsorship_settings',
+                          value: 'donation_management',
                           child: Row(
                             children: [
-                              Icon(Icons.settings, color: Colors.black),
+                              Icon(Icons.manage_accounts, color: Colors.blue),
                               SizedBox(width: 8),
-                              Text('후원 설정'),
+                              Text('모금 관리'),
+                            ],
+                          ),
+                        ),
+                        const PopupMenuItem<String>(
+                          value: 'donation_status',
+                          child: Row(
+                            children: [
+                              Icon(Icons.analytics, color: Colors.orange),
+                              SizedBox(width: 8),
+                              Text('모금 현황'),
                             ],
                           ),
                         ),
@@ -344,8 +374,18 @@ class _UserProfilePageState extends State<UserProfilePage>
                           if (_isProfileCheckComplete && !_isOwnProfile) ...[
                             _buildChipButton(
                               context,
-                              label: '후원',
+                              label: '모금',
                               color: const Color(0xFF87E419),
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (context) => DonationPage(
+                                      userHandle: widget.userHandle,
+                                      userName: _userProfile?['nickname'],
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                             const SizedBox(width: 8),
                             _buildChipButton(

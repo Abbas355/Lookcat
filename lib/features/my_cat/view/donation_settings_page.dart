@@ -17,7 +17,6 @@ class _DonationSettingsPageState extends State<DonationSettingsPage> {
   final double _minAmount = 1000.0;
   final double _maxAmount = 10000.0;
   final double _stepAmount = 250.0;
-
   bool _isLoading = false;
   final GraphQLService _graphQLService = GraphQLService();
 
@@ -98,9 +97,7 @@ class _DonationSettingsPageState extends State<DonationSettingsPage> {
                 ],
               ),
             ),
-
             const SizedBox(height: 32),
-
             // 기부 금액 설정
             Text(
               '기부 금액 설정',
@@ -111,9 +108,7 @@ class _DonationSettingsPageState extends State<DonationSettingsPage> {
                 color: Colors.grey[800],
               ),
             ),
-
             const SizedBox(height: 16),
-
             // 금액 표시
             Container(
               width: double.infinity,
@@ -146,9 +141,7 @@ class _DonationSettingsPageState extends State<DonationSettingsPage> {
                 ],
               ),
             ),
-
             const SizedBox(height: 24),
-
             // 슬라이더
             SliderTheme(
               data: SliderTheme.of(context).copyWith(
@@ -176,7 +169,6 @@ class _DonationSettingsPageState extends State<DonationSettingsPage> {
                 },
               ),
             ),
-
             // 금액 범위 표시
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -199,9 +191,7 @@ class _DonationSettingsPageState extends State<DonationSettingsPage> {
                 ),
               ],
             ),
-
             const SizedBox(height: 32),
-
             // 기부 버튼
             SizedBox(
               width: double.infinity,
@@ -242,9 +232,7 @@ class _DonationSettingsPageState extends State<DonationSettingsPage> {
                       ),
               ),
             ),
-
             const SizedBox(height: 16),
-
             // 안내 문구
             Container(
               padding: const EdgeInsets.all(16),
@@ -300,6 +288,7 @@ class _DonationSettingsPageState extends State<DonationSettingsPage> {
       final currentUserHandle = await const FlutterSecureStorage().read(
         key: 'userHandle',
       );
+
       if (currentUserHandle == null) {
         throw Exception('사용자 정보를 찾을 수 없습니다. 다시 로그인해주세요.');
       }
@@ -321,7 +310,6 @@ class _DonationSettingsPageState extends State<DonationSettingsPage> {
             backgroundColor: Colors.green,
           ),
         );
-
         // 성공 후 이전 페이지로 돌아가기
         Navigator.of(context).pop(true);
       }

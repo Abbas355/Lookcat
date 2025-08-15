@@ -1086,4 +1086,149 @@ class GraphQLService {
       rethrow;
     }
   }
+
+  // 사용자 모금 요청 목록 조회 API
+  Future<List<Map<String, dynamic>>> getUserDonationRequests({
+    required String userHandle,
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    const query = r'''
+      query GetUserDonationRequests($userHandle: String!, $limit: Int!, $offset: Int!) {
+        getUserDonationRequests(userHandle: $userHandle, limit: $limit, offset: $offset) {
+          reqHandle
+          userHandle
+          catHandle
+          title
+          description
+          goodsHandle
+          goodsName
+          targetAmount
+          donatedAmount
+          status
+          createdAt
+        }
+      }
+    ''';
+
+    try {
+      final client = await getClient();
+      final res = await client.query(
+        QueryOptions(
+          document: gql(query),
+          variables: {
+            "userHandle": userHandle,
+            "limit": limit,
+            "offset": offset,
+          },
+        ),
+      );
+
+      if (res.hasException) {
+        throw Exception(res.exception.toString());
+      }
+
+      final List<dynamic> requests = res.data?["getUserDonationRequests"] ?? [];
+      return requests.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    } catch (e) {
+      print('사용자 모금 요청 목록 조회 API 호출 실패: $e');
+      rethrow;
+    }
+  }
+
+  // 상품 검색 API
+  Future<List<Map<String, dynamic>>> searchProducts({
+    required String query,
+    int limit = 20,
+  }) async {
+    const queryGraphQL = r'''
+      query SearchProducts($query: String!, $limit: Int!) {
+        searchProducts(query: $query, limit: $limit) {
+          id
+          name
+          company
+          price
+          category
+          weight
+          imageUrl
+        }
+      }
+    ''';
+
+    try {
+      final client = await getClient();
+      final res = await client.query(
+        QueryOptions(
+          document: gql(queryGraphQL),
+          variables: {"query": query, "limit": limit},
+        ),
+      );
+
+      if (res.hasException) {
+        throw Exception(res.exception.toString());
+      }
+
+      final List<dynamic> products = res.data?["searchProducts"] ?? [];
+      return products.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    } catch (e) {
+      print('상품 검색 API 호출 실패: $e');
+      rethrow;
+    }
+  }
+
+  // 모금 요청 생성 API
+  Future<Map<String, dynamic>> createDonationRequest({
+    required String userHandle,
+    required String catHandle,
+    required String title,
+    required String description,
+    required String goodsHandle,
+    required double targetAmount,
+  }) async {
+    const mutation = r'''
+      mutation CreateDonationRequest($input: DonationRequestInput!) {
+        createDonationRequest(input: $input) {
+          reqHandle
+          userHandle
+          catHandle
+          title
+          description
+          goodsHandle
+          targetAmount
+          status
+          createdAt
+        }
+      }
+    ''';
+
+    try {
+      final client = await getClient();
+      final res = await client.mutate(
+        MutationOptions(
+          document: gql(mutation),
+          variables: {
+            "input": {
+              "userHandle": userHandle,
+              "catHandle": catHandle,
+              "title": title,
+              "description": description,
+              "goodsHandle": goodsHandle,
+              "targetAmount": targetAmount,
+            },
+          },
+        ),
+      );
+
+      if (res.hasException) {
+        throw Exception(res.exception.toString());
+      }
+
+      return Map<String, dynamic>.from(
+        res.data?["createDonationRequest"] ?? {},
+      );
+    } catch (e) {
+      print('모금 요청 생성 API 호출 실패: $e');
+      rethrow;
+    }
+  }
 }
