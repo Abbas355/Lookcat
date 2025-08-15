@@ -10,6 +10,8 @@ import 'package:lookcat_flutter/features/my_cat/widgets/cat_posts_list.dart';
 import 'package:lookcat_flutter/features/my_cat/widgets/cat_photos_grid.dart';
 import 'cat_profile_edit_page.dart';
 import 'create_cat_post_page.dart';
+import 'donation_settings_page.dart';
+import 'donation_status_page.dart';
 // import '../../care/view/care_submit_page.dart';
 
 class CatProfilePage extends StatefulWidget {
@@ -409,6 +411,17 @@ class _CatProfilePageState extends State<CatProfilePage>
                   ),
                 );
               },
+              onDonationSettings: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => DonationStatusPage(
+                      catHandle: widget.catHandle,
+                      catName: _catProfile?['cat_name'],
+                    ),
+                  ),
+                );
+              },
               onFollow: _followCat,
               onCancelRequest: _cancelFollowRequest,
               onUnfollow: _unfollowCat,
@@ -425,6 +438,17 @@ class _CatProfilePageState extends State<CatProfilePage>
                 isFollowLoading: _isFollowLoading,
                 followerCount: _followerCount,
                 onFollow: _followCat,
+                onDonate: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => DonationSettingsPage(
+                        catHandle: widget.catHandle,
+                        catName: _catProfile?['cat_name'],
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
             SliverPersistentHeader(

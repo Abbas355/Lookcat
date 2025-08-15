@@ -13,6 +13,7 @@ class CatProfileAppBar extends StatelessWidget {
   final VoidCallback? onCancelRequest;
   final VoidCallback? onUnfollow;
   final VoidCallback? onBack;
+  final VoidCallback? onDonationSettings;
 
   const CatProfileAppBar({
     super.key,
@@ -28,6 +29,7 @@ class CatProfileAppBar extends StatelessWidget {
     this.onCancelRequest,
     this.onUnfollow,
     this.onBack,
+    this.onDonationSettings,
   });
 
   @override
@@ -54,6 +56,8 @@ class CatProfileAppBar extends StatelessWidget {
             onSelected: (String value) {
               if (value == 'edit_profile') {
                 onEditProfile?.call();
+              } else if (value == 'donation_settings') {
+                onDonationSettings?.call();
               } else if (value == 'follow') {
                 onFollow?.call();
               } else if (value == 'cancel_request') {
@@ -63,7 +67,7 @@ class CatProfileAppBar extends StatelessWidget {
               }
             },
             itemBuilder: (BuildContext context) => [
-              if (isOwnCat)
+              if (isOwnCat) ...[
                 const PopupMenuItem<String>(
                   value: 'edit_profile',
                   child: Row(
@@ -77,6 +81,24 @@ class CatProfileAppBar extends StatelessWidget {
                     ],
                   ),
                 ),
+                const PopupMenuItem<String>(
+                  value: 'donation_settings',
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.monetization_on,
+                        size: 20,
+                        color: Colors.orange,
+                      ),
+                      SizedBox(width: 8),
+                      Text(
+                        '모금 현황',
+                        style: TextStyle(fontFamily: 'Roboto Mono'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               if (!isOwnCat && canFollow && !isFollowing && !isPendingRequest)
                 PopupMenuItem<String>(
                   value: 'follow',

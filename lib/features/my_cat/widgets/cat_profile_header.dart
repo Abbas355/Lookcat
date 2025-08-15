@@ -13,6 +13,7 @@ class CatProfileHeader extends StatelessWidget {
   final bool isFollowLoading;
   final int followerCount;
   final VoidCallback? onFollow;
+  final VoidCallback? onDonate;
 
   const CatProfileHeader({
     super.key,
@@ -26,6 +27,7 @@ class CatProfileHeader extends StatelessWidget {
     required this.isFollowLoading,
     required this.followerCount,
     this.onFollow,
+    this.onDonate,
   });
 
   @override
@@ -144,20 +146,33 @@ class CatProfileHeader extends StatelessWidget {
                 ),
                 Row(
                   children: [
-                    if (isProfileCheckComplete && !isOwnCat && canFollow) ...[
-                      if (!isFollowing && !isPendingRequest)
-                        ChipButton(
-                          label: isFollowLoading ? '신청 중...' : '집사 신청',
-                          color: const Color(0xFF87E419),
-                          onPressed: isFollowLoading ? null : onFollow,
-                        )
-                      else if (isPendingRequest)
-                        const ChipButton(label: '신청 대기 중', color: Colors.orange)
-                      else if (isFollowing)
-                        ChipButton(
-                          label: '집사 ${followerCount}명',
-                          color: const Color(0xFF87E419),
-                        ),
+                    if (isProfileCheckComplete && !isOwnCat) ...[
+                      // 기부하기 버튼 (항상 표시)
+                      ChipButton(
+                        label: '기부하기',
+                        color: Colors.orange,
+                        onPressed: onDonate,
+                      ),
+                      const SizedBox(width: 12),
+                      // 집사 신청 관련 버튼들
+                      if (canFollow) ...[
+                        if (!isFollowing && !isPendingRequest)
+                          ChipButton(
+                            label: isFollowLoading ? '신청 중...' : '집사 신청',
+                            color: const Color(0xFF87E419),
+                            onPressed: isFollowLoading ? null : onFollow,
+                          )
+                        else if (isPendingRequest)
+                          const ChipButton(
+                            label: '신청 대기 중',
+                            color: Colors.orange,
+                          )
+                        else if (isFollowing)
+                          ChipButton(
+                            label: '집사 ${followerCount}명',
+                            color: const Color(0xFF87E419),
+                          ),
+                      ],
                     ],
                   ],
                 ),

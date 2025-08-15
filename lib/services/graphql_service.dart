@@ -950,4 +950,140 @@ class GraphQLService {
     final List<dynamic> items = res.data?["listCareVerifications"] ?? [];
     return items.map((e) => Map<String, dynamic>.from(e as Map)).toList();
   }
+
+  // 통합 기부 API
+  Future<Map<String, dynamic>> processDonation({
+    required String donorHandle,
+    required String recipientHandle,
+    required String targetType,
+    required String donationType,
+    required double amount,
+    required String currency,
+    String? itemHandle,
+    double? itemAmount,
+  }) async {
+    const mutation = r'''
+      mutation ProcessDonation($input: DonationInput!) {
+        processDonation(input: $input) {
+          transactionId
+          donorHandle
+          recipientHandle
+          targetType
+          donationType
+          amount
+          currency
+          status
+          createdAt
+        }
+      }
+    ''';
+
+    try {
+      final client = await getClient();
+      final res = await client.mutate(
+        MutationOptions(
+          document: gql(mutation),
+          variables: {
+            "input": {
+              "donorHandle": donorHandle,
+              "recipientHandle": recipientHandle,
+              "targetType": targetType,
+              "donationType": donationType,
+              "amount": amount,
+              "currency": currency,
+              if (itemHandle != null) "itemHandle": itemHandle,
+              if (itemAmount != null) "itemAmount": itemAmount,
+            },
+          },
+        ),
+      );
+
+      if (res.hasException) {
+        throw Exception(res.exception.toString());
+      }
+
+      return Map<String, dynamic>.from(res.data?["processDonation"] ?? {});
+    } catch (e) {
+      print('통합 기부 API 호출 실패: $e');
+      rethrow;
+    }
+  }
+
+  // 기부자 랭킹 조회 API
+  Future<List<Map<String, dynamic>>> getDonationRanking({
+    required String catHandle,
+    int limit = 10,
+  }) async {
+    const query = r'''
+      query GetDonationRanking($catHandle: String!, $limit: Int!) {
+        getDonationRanking(catHandle: $catHandle, limit: $limit) {
+          donorHandle
+          donorNickname
+          totalAmount
+          currency
+          rank
+        }
+      }
+    ''';
+
+    try {
+      final client = await getClient();
+      final res = await client.query(
+        QueryOptions(
+          document: gql(query),
+          variables: {"catHandle": catHandle, "limit": limit},
+        ),
+      );
+
+      if (res.hasException) {
+        throw Exception(res.exception.toString());
+      }
+
+      final List<dynamic> rankings = res.data?["getDonationRanking"] ?? [];
+      return rankings.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    } catch (e) {
+      print('기부자 랭킹 조회 API 호출 실패: $e');
+      rethrow;
+    }
+  }
+
+  // 기부 기록 조회 API
+  Future<List<Map<String, dynamic>>> getDonationRecords({
+    required String catHandle,
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    const query = r'''
+      query GetDonationRecords($catHandle: String!, $limit: Int!, $offset: Int!) {
+        getDonationRecords(catHandle: $catHandle, limit: $limit, offset: $offset) {
+          transactionId
+          donorHandle
+          donorNickname
+          amount
+          currency
+          createdAt
+        }
+      }
+    ''';
+
+    try {
+      final client = await getClient();
+      final res = await client.query(
+        QueryOptions(
+          document: gql(query),
+          variables: {"catHandle": catHandle, "limit": limit, "offset": offset},
+        ),
+      );
+
+      if (res.hasException) {
+        throw Exception(res.exception.toString());
+      }
+
+      final List<dynamic> records = res.data?["getDonationRecords"] ?? [];
+      return records.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    } catch (e) {
+      print('기부 기록 조회 API 호출 실패: $e');
+      rethrow;
+    }
+  }
 }
