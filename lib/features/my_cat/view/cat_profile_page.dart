@@ -12,7 +12,7 @@ import 'cat_profile_edit_page.dart';
 import 'create_cat_post_page.dart';
 import 'donation_settings_page.dart';
 import 'donation_status_page.dart';
-// import '../../care/view/care_submit_page.dart';
+import '../../care/view/care_submit_page.dart';
 
 class CatProfilePage extends StatefulWidget {
   final bool isEmbedded; // 다른 페이지에 임베드될 때 사용
@@ -72,9 +72,7 @@ class _CatProfilePageState extends State<CatProfilePage>
   }
 
   Future<void> _initializeProfile() async {
-    // 먼저 소유자 확인을 완료한 후 프로필을 로드
-    await _checkIfOwnCat();
-    // 프로필을 먼저 로드해서 user_handle 확보 후 게시물 로드
+    // 프로필을 먼저 로드해서 user_handle 확보 후 소유자 확인
     await _loadCatProfile();
     await _loadCatPosts();
   }
@@ -125,6 +123,9 @@ class _CatProfilePageState extends State<CatProfilePage>
 
           _isProfileLoading = false;
         });
+
+        // 프로필 로드 후 소유자 확인 다시 실행
+        await _checkIfOwnCat();
       }
     } catch (e) {
       print('고양이 프로필 정보 로드 오류: $e');
@@ -198,20 +199,26 @@ class _CatProfilePageState extends State<CatProfilePage>
       if (currentUserHandle == null) {
         throw Exception('유저 정보를 불러올 수 없습니다. 다시 로그인해주세요.');
       }
-      if (widget.userHandle == currentUserHandle) {
+
+      // 고양이 프로필이 로드되었는지 확인
+      if (_catProfile != null && _catProfile!['user_handle'] != null) {
+        final catOwnerHandle = _catProfile!['user_handle'];
+        print('@#@#currentUserHandle: $currentUserHandle');
+        print('@#@#catOwnerHandle: $catOwnerHandle');
+
         if (mounted) {
           setState(() {
-            _isOwnCat = true;
+            _isOwnCat = (currentUserHandle == catOwnerHandle);
             _isProfileCheckComplete = true;
           });
         }
       } else {
-        print('@#@#currentUserHandle: $currentUserHandle');
-        print('@#@#widget.userHandle: ${widget.userHandle}');
+        // 프로필이 아직 로드되지 않았으면 임시로 false로 설정
+        // 프로필 로드 후 다시 확인됨
         if (mounted) {
           setState(() {
             _isOwnCat = false;
-            _isProfileCheckComplete = true;
+            _isProfileCheckComplete = false;
           });
         }
       }
@@ -408,6 +415,15 @@ class _CatProfilePageState extends State<CatProfilePage>
                       catHandle: widget.catHandle,
                       catProfile: _catProfile,
                     ),
+                  ),
+                );
+              },
+              onCareCertification: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) =>
+                        CareSubmitPage(catHandle: widget.catHandle!),
                   ),
                 );
               },

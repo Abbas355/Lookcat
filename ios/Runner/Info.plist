@@ -45,5 +45,9 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>케어 인증을 위한 사진 촬영</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>케어 인증을 위한 비디오 녹음</string>
 </dict>
 </plist>

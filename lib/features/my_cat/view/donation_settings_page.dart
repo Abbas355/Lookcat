@@ -294,7 +294,7 @@ class _DonationSettingsPageState extends State<DonationSettingsPage> {
       }
 
       // GraphQL API 호출
-      final result = await _graphQLService.processDonation(
+      await _graphQLService.processDonation(
         donorHandle: currentUserHandle,
         recipientHandle: widget.catHandle!,
         targetType: 'cat', // 고양이 대상

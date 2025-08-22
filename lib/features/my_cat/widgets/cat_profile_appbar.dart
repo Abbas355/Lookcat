@@ -9,6 +9,7 @@ class CatProfileAppBar extends StatelessWidget {
   final bool isPendingRequest;
   final bool isFollowLoading;
   final VoidCallback? onEditProfile;
+  final VoidCallback? onCareCertification;
   final VoidCallback? onFollow;
   final VoidCallback? onCancelRequest;
   final VoidCallback? onUnfollow;
@@ -25,6 +26,7 @@ class CatProfileAppBar extends StatelessWidget {
     required this.isPendingRequest,
     required this.isFollowLoading,
     this.onEditProfile,
+    this.onCareCertification,
     this.onFollow,
     this.onCancelRequest,
     this.onUnfollow,
@@ -56,6 +58,8 @@ class CatProfileAppBar extends StatelessWidget {
             onSelected: (String value) {
               if (value == 'edit_profile') {
                 onEditProfile?.call();
+              } else if (value == 'care_certification') {
+                onCareCertification?.call();
               } else if (value == 'donation_settings') {
                 onDonationSettings?.call();
               } else if (value == 'follow') {
@@ -76,6 +80,19 @@ class CatProfileAppBar extends StatelessWidget {
                       SizedBox(width: 8),
                       Text(
                         '프로필 수정',
+                        style: TextStyle(fontFamily: 'Roboto Mono'),
+                      ),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem<String>(
+                  value: 'care_certification',
+                  child: Row(
+                    children: [
+                      Icon(Icons.verified, size: 20, color: Color(0xFF87E419)),
+                      SizedBox(width: 8),
+                      Text(
+                        '케어 인증하기',
                         style: TextStyle(fontFamily: 'Roboto Mono'),
                       ),
                     ],

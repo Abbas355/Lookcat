@@ -7,6 +7,7 @@ import '../../../services/media_api_service.dart';
 import 'package:lookcat_flutter/core/session/user_session.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'cat_profile_page.dart';
+import '../../care/view/care_submit_page.dart';
 
 // 고양이 마을 enum
 enum CatHometown {
@@ -474,15 +475,7 @@ class MyCatPageState extends State<MyCatPage> {
                     borderRadius: BorderRadius.circular(16),
                   ),
                   elevation: 4,
-                  child: ListTile(
-                    leading: _buildCatAvatar(cat),
-                    title: Text(
-                      cat.name,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    subtitle: Text(
-                      '${cat.hometown.displayName} | ${cat.birthday.year}-${cat.birthday.month}-${cat.birthday.day}',
-                    ),
+                  child: GestureDetector(
                     onTap: () {
                       if (cat.catHandle != null && cat.catHandle!.isNotEmpty) {
                         Navigator.push(
@@ -503,6 +496,108 @@ class MyCatPageState extends State<MyCatPage> {
                         );
                       }
                     },
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          _buildCatAvatar(cat),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  cat.name,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${cat.hometown.displayName} | ${cat.birthday.year}-${cat.birthday.month}-${cat.birthday.day}',
+                                  style: TextStyle(
+                                    color: Colors.grey[600],
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (cat.catHandle != null &&
+                              cat.catHandle!.isNotEmpty) ...[
+                            ElevatedButton.icon(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => CareSubmitPage(
+                                      catHandle: cat.catHandle!,
+                                    ),
+                                  ),
+                                );
+                              },
+                              icon: const Icon(
+                                Icons.verified,
+                                color: Colors.white,
+                                size: 18,
+                              ),
+                              label: const Text(
+                                '케어 인증',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF87E419),
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                elevation: 2,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            PopupMenuButton<String>(
+                              onSelected: (value) {
+                                switch (value) {
+                                  case 'profile':
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) => CatProfilePage(
+                                          catHandle: cat.catHandle!,
+                                          userHandle: cat.userHandle,
+                                        ),
+                                      ),
+                                    );
+                                    break;
+                                }
+                              },
+                              itemBuilder: (context) => [
+                                const PopupMenuItem(
+                                  value: 'profile',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.person, color: Colors.blue),
+                                      SizedBox(width: 8),
+                                      Text('프로필 보기'),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                              icon: const Icon(Icons.more_vert),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
                   ),
                 );
               },

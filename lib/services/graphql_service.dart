@@ -1231,4 +1231,33 @@ class GraphQLService {
       rethrow;
     }
   }
+
+  // 사용자 잔고 조회 API
+  Future<double> getUserBalance({required String userHandle}) async {
+    const query = r'''
+      query GetUserBalance($userHandle: String!) {
+        getUserBalance(userHandle: $userHandle)
+      }
+    ''';
+
+    try {
+      final client = await getClient();
+      final res = await client.query(
+        QueryOptions(
+          document: gql(query),
+          variables: {"userHandle": userHandle},
+        ),
+      );
+
+      if (res.hasException) {
+        throw Exception(res.exception.toString());
+      }
+
+      final balance = res.data?["getUserBalance"] ?? 0.0;
+      return (balance is int) ? balance.toDouble() : balance;
+    } catch (e) {
+      print('사용자 잔고 조회 API 호출 실패: $e');
+      rethrow;
+    }
+  }
 }

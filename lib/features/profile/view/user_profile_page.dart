@@ -11,6 +11,7 @@ import 'follow_list_page.dart';
 import 'package:lookcat_flutter/features/profile/view/donation_management_page.dart';
 import 'user_donation_status_page.dart';
 import 'donation_page.dart';
+import 'achievement_record_page.dart';
 
 class UserProfilePage extends StatefulWidget {
   final bool isEmbedded; // 다른 페이지에 임베드될 때 사용
@@ -283,6 +284,15 @@ class _UserProfilePageState extends State<UserProfilePage>
                             ),
                           ),
                         );
+                      } else if (value == 'achievement_record') {
+                        // 성과 기록 페이지로 이동
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (context) => AchievementRecordPage(
+                              userHandle: widget.userHandle,
+                            ),
+                          ),
+                        );
                       }
                     },
                     itemBuilder: (BuildContext context) {
@@ -314,6 +324,16 @@ class _UserProfilePageState extends State<UserProfilePage>
                               Icon(Icons.analytics, color: Colors.orange),
                               SizedBox(width: 8),
                               Text('모금 현황'),
+                            ],
+                          ),
+                        ),
+                        const PopupMenuItem<String>(
+                          value: 'achievement_record',
+                          child: Row(
+                            children: [
+                              Icon(Icons.analytics, color: Colors.orange),
+                              SizedBox(width: 8),
+                              Text('성과 기록'),
                             ],
                           ),
                         ),
@@ -553,6 +573,7 @@ class _UserProfilePageState extends State<UserProfilePage>
                     ),
                     const SizedBox(height: 8),
                   ],
+
                   Text(
                     _userProfile?['bio'] ?? '고양이와 함께하는 일상을 공유합니다.\nDM은 언제나 환영!',
                     style: TextStyle(
