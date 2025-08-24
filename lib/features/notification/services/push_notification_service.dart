@@ -4,6 +4,11 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:graphql_flutter/graphql_flutter.dart';
 import 'notification_service.dart';
+import 'package:lookcat_flutter/services/graphql_service.dart';
+import 'package:lookcat_flutter/features/feed/view/post_detail_page.dart';
+import 'package:lookcat_flutter/features/feed/models/post.dart';
+import 'package:flutter/material.dart';
+import 'package:lookcat_flutter/main.dart' show appNavigatorKey;
 import 'package:lookcat_flutter/core/session/user_session.dart';
 import 'background_message_handler.dart';
 
@@ -166,13 +171,56 @@ class PushNotificationService {
   }
 
   void _navigateToNotification(Map<String, dynamic> data) {
-    // 알림 데이터에 따라 적절한 페이지로 이동
-    // final type = data['type'] as String?; // reserved for future routing
-    final postId = data['post_id'] as String?;
+    // Route hint from server
+    final String? route = (data['route'] ?? data['screen']) as String?;
+    final String? type = data['type'] as String?;
 
-    if (postId != null) {
-      // TODO: 포스트 상세 페이지로 이동
-      print('Navigate to post: $postId');
+    switch (route) {
+      case 'post_detail':
+        final postId = data['post_id'] as String?;
+        if (postId != null && postId.isNotEmpty) {
+          print('Navigate to post_detail: $postId (type=$type)');
+          () async {
+            try {
+              final graph = GraphQLService();
+              final Post? fetched = await graph.fetchPost(postID: postId);
+              if (fetched == null) return;
+              final nav = appNavigatorKey.currentState;
+              if (nav == null) return;
+              nav.push(
+                MaterialPageRoute(
+                  builder: (_) => PostDetailPage(post: fetched),
+                ),
+              );
+            } catch (e) {
+              print('Failed to open post detail: $e');
+            }
+          }();
+        }
+        break;
+      case 'user_profile':
+        final handle = data['user_handle'] as String?;
+        if (handle != null && handle.isNotEmpty) {
+          print('Navigate to user_profile: $handle');
+          // TODO: integrate with router to open user profile
+        }
+        break;
+      case 'donation_history':
+        final catHandle = data['cat_handle'] as String?;
+        print('Navigate to donation_history: $catHandle');
+        // TODO: open donation history page
+        break;
+      case 'wallet_history':
+        print('Navigate to wallet_history');
+        // TODO: open wallet/payout history page
+        break;
+      case 'care_overview':
+        print('Navigate to care_overview');
+        // TODO: open care overview page
+        break;
+      default:
+        print('Navigate to notifications list');
+      // TODO: open notifications page
     }
   }
 

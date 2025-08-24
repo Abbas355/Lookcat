@@ -38,6 +38,9 @@ void main() async {
   runApp(const MyApp());
 }
 
+// Global navigator for navigation from services (e.g., push handlers)
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
+
 class MyApp extends StatefulWidget {
   const MyApp({super.key});
 
@@ -135,6 +138,7 @@ class _MyAppState extends State<MyApp> {
       client: client,
       child: MaterialApp(
         title: 'LookCat',
+        navigatorKey: appNavigatorKey,
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           colorScheme: ColorScheme.fromSeed(
